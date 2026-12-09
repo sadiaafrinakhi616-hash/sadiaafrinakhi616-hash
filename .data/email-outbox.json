@@ -1,0 +1,42 @@
+[
+  {
+    "id": "mail-4c282810-4bc1-4f4c-a7d2-d0a3df8e73eb",
+    "kind": "LOGIN_OTP",
+    "to": "shifatfx86@gmail.com",
+    "subject": "Login Verification Code - Option Trading",
+    "messagePreview": "Hello shifatfx86,\n\nUse this 6-digit OTP verification code to log in to your Option Trading account (shifatfx86@gmail.com):\n\nOTP Code: ****** (delivered to user inbox)\n\nThis code expires in 5 minutes. If you did not try to sign in, you can safely ignore this email.",
+    "deliveryMode": "SENT",
+    "provider": "CUSTOM_SMTP",
+    "createdAt": 1796718916754
+  },
+  {
+    "id": "mail-0d59a03b-0509-42a3-9641-8d7419e15c07",
+    "kind": "LOGIN_OTP",
+    "to": "demo@optiontrading.app",
+    "subject": "Login Verification Code - Option Trading",
+    "messagePreview": "Hello Demo Trader,\n\nUse this 6-digit OTP verification code to log in to your Option Trading account (demo@optiontrading.app):\n\nOTP Code: ****** (delivered to user inbox)\n\nThis code expires in 5 minutes. If you did not try to sign in, you can safely ignore this email.",
+    "deliveryMode": "SENT",
+    "provider": "GMAIL_SMTP",
+    "createdAt": 1796555140001
+  },
+  {
+    "id": "mail-db710462-80ca-446d-8e58-2db1ca5c42e8",
+    "kind": "LOGIN_OTP",
+    "to": "demo@optiontrading.app",
+    "subject": "Your Login OTP Code: 811354 - Option Trading",
+    "messagePreview": "Hello Demo Trader,\n\nUse this 6-digit OTP verification code to log in to your Option Trading account (demo@optiontrading.app):\n\nOTP Code: 811354\n\nThis OTP code expires in 5 minutes. Do not share this code with anyone.",
+    "deliveryMode": "PREVIEW_ONLY",
+    "provider": "NONE",
+    "createdAt": 1796549673577
+  },
+  {
+    "id": "mail-075a75a4-cabf-4aed-a753-fcf8531ac73e",
+    "kind": "LOGIN_OTP",
+    "to": "demo@optiontrading.app",
+    "subject": "Your Login OTP Code: 549483 - Option Trading",
+    "messagePreview": "Hello Demo Trader,\n\nUse this 6-digit OTP verification code to log in to your Option Trading account (demo@optiontrading.app):\n\nOTP Code: 549483\n\nThis OTP code expires in 5 minutes. Do not share this code with anyone.",
+    "deliveryMode": "PREVIEW_ONLY",
+    "provider": "NONE",
+    "createdAt": 1796549591087
+  }
+]

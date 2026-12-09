@@ -1,0 +1,469 @@
+[
+  {
+    "id": "usr-demo-trader",
+    "fullName": "Demo Trader",
+    "email": "demo@optiontrading.app",
+    "passwordHash": "0969560b99348f3b3bdc05b91ddfa414:f132754dcbcc2f544edb2b035a91b8053bb4af41438647636c9cfacf7217c95564d885816c4278e2089623a1771a3ae91d99a350287813ef48a70a1703ef92ef",
+    "country": "United States",
+    "phone": "+1 555 014 8820",
+    "dateOfBirth": "1996-05-14",
+    "createdAt": 1794760496579,
+    "kycStatus": "UNVERIFIED",
+    "kycSubmission": null,
+    "kycFiles": null,
+    "account": {
+      "activeMode": "LIVE",
+      "ledgerUpdatedAt": 1794760496579,
+      "demo": {
+        "balance": 10000,
+        "activeTrades": [],
+        "closedTrades": [],
+        "transactions": [
+          {
+            "id": "tx-ce0cdb1d-d023-422c-8cff-4e2a05f3721b",
+            "type": "DEPOSIT",
+            "amount": 10000,
+            "balanceAfter": 10000,
+            "methodOrAsset": "Opening Account Balance",
+            "status": "COMPLETED",
+            "timestamp": 1795970096580,
+            "note": "Initial trading account credit"
+          }
+        ]
+      },
+      "live": {
+        "balance": 800,
+        "activeTrades": [],
+        "closedTrades": [],
+        "transactions": [
+          {
+            "id": "tx-c8611f42-8d92-4d37-926f-c84f151c2107",
+            "type": "DEPOSIT",
+            "amount": 150,
+            "balanceAfter": 800,
+            "methodOrAsset": "USDT (TRC20) Refund",
+            "status": "COMPLETED",
+            "timestamp": 1795972917083,
+            "note": "Refunded rejected withdrawal (TQn9Y2khEs...)",
+            "network": "TRC20",
+            "requestId": "wd-4006ee71-7f56-45e7-bdd3-f5e65eae7a03"
+          },
+          {
+            "id": "tx-2c198688-f74b-4fe8-9db2-cdbc376fb53a",
+            "type": "WITHDRAWAL",
+            "amount": -150,
+            "balanceAfter": 650,
+            "methodOrAsset": "USDT (TRC20)",
+            "status": "REJECTED",
+            "timestamp": 1795972908231,
+            "note": "Withdrawal rejected — funds refunded to Live Balance",
+            "network": "TRC20",
+            "requestId": "wd-4006ee71-7f56-45e7-bdd3-f5e65eae7a03"
+          },
+          {
+            "id": "tx-fe9015ff-f266-45af-84cd-f9d0163820c8",
+            "type": "DEPOSIT",
+            "amount": 300,
+            "balanceAfter": 800,
+            "methodOrAsset": "USDT (TRC20)",
+            "status": "COMPLETED",
+            "timestamp": 1795972900402,
+            "note": "Approved USDT (TRC20) deposit · TxID 0x000001a22853...",
+            "txHash": "0x000001a228539193f1e2d3c4b5a69788796a5b4c3d2e1f001122334455667788",
+            "network": "TRC20",
+            "requestId": "dep-90da8aac-637c-4379-a8bc-8ac3d7a775f3"
+          },
+          {
+            "id": "tx-c99f5bb7-f539-40aa-be82-3eaa8fb7ecfe",
+            "type": "DEPOSIT",
+            "amount": 500,
+            "balanceAfter": 500,
+            "methodOrAsset": "USDT (BEP20)",
+            "status": "COMPLETED",
+            "timestamp": 1795972786672,
+            "note": "Approved USDT (BEP20) deposit · TxID 0x000001a22851...",
+            "txHash": "0x000001a22851afdaa1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef",
+            "network": "BEP20",
+            "requestId": "dep-0e1e5d24-d4f2-4e08-bcde-93805868f2f9"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "usr-f9954afe-bbcc-4135-b14b-b0e2ac3cfa7e",
+    "fullName": "Ayesha Rahman",
+    "email": "trader_1795970134263@example.com",
+    "passwordHash": "71eec377a743886ec21f3d200fbe5726:cb0b18161685baf7e0da387703e25b5b9eb08873c1fa8bece479932a0f023dc6174c00ada66574f378fee74dfd2ac52d4a74adc2c85f5ae0987e8af2489d454c",
+    "country": "Bangladesh",
+    "phone": "+880 1711 000999",
+    "dateOfBirth": "1998-03-21",
+    "createdAt": 1795970136565,
+    "kycStatus": "VERIFIED",
+    "kycSubmission": {
+      "documentType": "national_id",
+      "maskedDocumentNumber": "•••••••9944",
+      "issuingCountry": "Bangladesh",
+      "submittedAt": 1795970137263,
+      "hasFrontPhoto": true,
+      "hasBackPhoto": true,
+      "hasDocumentFile": true,
+      "frontMime": "image/png",
+      "backMime": "image/png",
+      "documentMime": "application/pdf"
+    },
+    "kycFiles": {
+      "frontFile": "front-aec7d8be-d01f-4a66-aa04-7716f910ae6e.png",
+      "backFile": "back-b638f9ff-8474-49d2-bde3-9369632a0f11.png",
+      "documentFile": "doc-45871633-a5a8-4fe4-858c-6483339a19d3.pdf"
+    },
+    "account": {
+      "activeMode": "DEMO",
+      "ledgerUpdatedAt": 1795970136565,
+      "demo": {
+        "balance": 10000,
+        "activeTrades": [],
+        "closedTrades": [],
+        "transactions": [
+          {
+            "id": "tx-e3d56536-0cfb-452f-9ffa-aa10cefc6a32",
+            "type": "DEPOSIT",
+            "amount": 10000,
+            "balanceAfter": 10000,
+            "methodOrAsset": "Opening Account Balance",
+            "status": "COMPLETED",
+            "timestamp": 1795970136565,
+            "note": "Initial trading account credit"
+          }
+        ]
+      },
+      "live": {
+        "balance": 0,
+        "activeTrades": [],
+        "closedTrades": [],
+        "transactions": []
+      }
+    }
+  },
+  {
+    "id": "usr-a9132b47-ba62-488a-bdee-49ae9f4c09e1",
+    "fullName": "Ayesha Rahman",
+    "email": "trader_r2_1795970232261@example.com",
+    "passwordHash": "4b82ef526a7ac8f3fcab38edb303157d:733d9f4d266da2f9a0d5e75caecf35a3c14a23d1ccb29553969ab2c46a5b910cdb69089bd1e8c62a54140f3dfee14c82c8ea388cb92b38826540c67c3ee3e738",
+    "country": "Bangladesh",
+    "phone": "+880 1711 000999",
+    "dateOfBirth": "1998-03-21",
+    "createdAt": 1795970232754,
+    "kycStatus": "VERIFIED",
+    "kycSubmission": {
+      "documentType": "national_id",
+      "maskedDocumentNumber": "•••••••9944",
+      "issuingCountry": "Bangladesh",
+      "submittedAt": 1795970233192,
+      "hasFrontPhoto": true,
+      "hasBackPhoto": true,
+      "hasDocumentFile": true,
+      "frontMime": "image/png",
+      "backMime": "image/png",
+      "documentMime": "application/pdf"
+    },
+    "kycFiles": {
+      "frontFile": "front-31b2076f-f567-4ddd-a2de-5981db5c9782.png",
+      "backFile": "back-75c6863d-531b-4acc-9ed1-35c71ab434c7.png",
+      "documentFile": "doc-f7fa9b3d-fb38-454f-b45d-56e292dffd2c.pdf"
+    },
+    "account": {
+      "activeMode": "DEMO",
+      "ledgerUpdatedAt": 1795970232754,
+      "demo": {
+        "balance": 10000,
+        "activeTrades": [],
+        "closedTrades": [],
+        "transactions": [
+          {
+            "id": "tx-cd1354ee-cb5e-41f5-9da7-af8232eb1b3f",
+            "type": "DEPOSIT",
+            "amount": 10000,
+            "balanceAfter": 10000,
+            "methodOrAsset": "Opening Account Balance",
+            "status": "COMPLETED",
+            "timestamp": 1795970232754,
+            "note": "Initial trading account credit"
+          }
+        ]
+      },
+      "live": {
+        "balance": 0,
+        "activeTrades": [],
+        "closedTrades": [],
+        "transactions": []
+      }
+    }
+  },
+  {
+    "id": "usr-20aabc5d-597f-455f-ad0a-c9c7d1cca600",
+    "fullName": "Sadia Afrin",
+    "email": "sadia.test.1795971713206@gmail.com",
+    "passwordHash": "add60401c4aa14d50658e3830a4225d7:dd60e727b219448773f690957f7dc9f867a1ebc5ccb9c0b170edb7fc5c313295702ba12116a444f53aa3df493092c3c55dee578834dd05144599df3d816323da",
+    "country": "United States",
+    "phone": "",
+    "dateOfBirth": "",
+    "createdAt": 1795971713742,
+    "kycStatus": "UNVERIFIED",
+    "kycSubmission": null,
+    "kycFiles": null,
+    "account": {
+      "activeMode": "DEMO",
+      "ledgerUpdatedAt": 1795971713742,
+      "demo": {
+        "balance": 10000,
+        "activeTrades": [],
+        "closedTrades": [],
+        "transactions": [
+          {
+            "id": "tx-f1b76a36-7136-41c9-b719-11a3595c1fea",
+            "type": "DEPOSIT",
+            "amount": 10000,
+            "balanceAfter": 10000,
+            "methodOrAsset": "Demo Practice Account",
+            "status": "COMPLETED",
+            "timestamp": 1795971713742,
+            "note": "Initial virtual demo credit"
+          }
+        ]
+      },
+      "live": {
+        "balance": 0,
+        "activeTrades": [],
+        "closedTrades": [],
+        "transactions": []
+      }
+    }
+  },
+  {
+    "id": "usr-020a2936-7e64-42a5-91da-ecd2e60b6051",
+    "fullName": "Verify Trader",
+    "email": "verify_1796408667077@test.local",
+    "passwordHash": "8883a76f3e95e2dd8effadaaa1855261:cd0cce9a6bef37327eab5abe23696479e13727c7c5d5e84ce5e785404914630a21d963e9b580991f8707eb6d5d3e42ad5493686ffc678ca52e0fe5e7c4f264fe",
+    "country": "United States",
+    "phone": "",
+    "dateOfBirth": "",
+    "createdAt": 1796408667447,
+    "kycStatus": "UNVERIFIED",
+    "kycSubmission": null,
+    "kycFiles": null,
+    "account": {
+      "activeMode": "DEMO",
+      "ledgerUpdatedAt": 1796408667447,
+      "demo": {
+        "balance": 10000,
+        "activeTrades": [],
+        "closedTrades": [],
+        "transactions": [
+          {
+            "id": "tx-012fcab3-fd3d-45d7-b9af-c3da1365b587",
+            "type": "DEPOSIT",
+            "amount": 10000,
+            "balanceAfter": 10000,
+            "methodOrAsset": "Demo Practice Account",
+            "status": "COMPLETED",
+            "timestamp": 1796408667447,
+            "note": "Initial virtual demo credit"
+          }
+        ]
+      },
+      "live": {
+        "balance": 0,
+        "activeTrades": [],
+        "closedTrades": [],
+        "transactions": [
+          {
+            "id": "tx-4b2ec3b8-4bb3-48b7-8273-cecdba710a6c",
+            "type": "DEPOSIT",
+            "amount": 150,
+            "balanceAfter": 0,
+            "methodOrAsset": "Binance Pay",
+            "status": "COMPLETED",
+            "timestamp": 1796408680187,
+            "note": "Pending verification · TxID BPAY-REF-17964...",
+            "txHash": "BPAY-REF-1796408667077",
+            "network": "Binance Pay",
+            "requestId": "dep-dc056424-32d8-4cf7-a1f3-5ef7b17fea63"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "usr-2f2bbb82-0c4b-40e5-9a77-601d6e5d7bef",
+    "fullName": "KYC Verify Trader",
+    "email": "kyc_verify_1796484616838@test.local",
+    "passwordHash": "3d63beaa936ae25e6238cddeaccc0c29:eec0ed65541f9622bf9dda5905bac7183752d63e579033126d8a8be8f6264e5a3937c27fe7db0cd978bc32bf13b4f54906691b88ce8fef1f5e7dd04de8821df3",
+    "country": "United States",
+    "phone": "",
+    "dateOfBirth": "",
+    "createdAt": 1796484617148,
+    "kycStatus": "VERIFIED",
+    "kycSubmission": {
+      "documentType": "national_id",
+      "maskedDocumentNumber": "•••••••7766",
+      "issuingCountry": "United States",
+      "submittedAt": 1796484622040,
+      "hasFrontPhoto": true,
+      "hasBackPhoto": true,
+      "hasDocumentFile": false,
+      "frontMime": "image/png",
+      "backMime": "image/png"
+    },
+    "kycFiles": {
+      "frontFile": "front-773c95c7-3273-490f-971e-b029011af918.png",
+      "backFile": "back-d9eee244-a06c-4b3e-a3df-5869d8ee6be5.png"
+    },
+    "account": {
+      "activeMode": "DEMO",
+      "ledgerUpdatedAt": 1796484617148,
+      "demo": {
+        "balance": 10000,
+        "activeTrades": [],
+        "closedTrades": [],
+        "transactions": [
+          {
+            "id": "tx-26200c7c-4914-46b3-8c39-2999c9e101a2",
+            "type": "DEPOSIT",
+            "amount": 10000,
+            "balanceAfter": 10000,
+            "methodOrAsset": "Demo Practice Account",
+            "status": "COMPLETED",
+            "timestamp": 1796484617148,
+            "note": "Initial virtual demo credit"
+          }
+        ]
+      },
+      "live": {
+        "balance": 0,
+        "activeTrades": [],
+        "closedTrades": [],
+        "transactions": []
+      }
+    }
+  },
+  {
+    "id": "usr-8f9da9c9-a00f-4d57-b1f5-c1caea496fe4",
+    "fullName": "shifatfx86",
+    "email": "shifatfx86@gmail.com",
+    "passwordHash": "f40f334208ad0b25689568de76e0edd1:7ed5a5be063613159cb6c60822165398c7607dbd8fe88021a173fc43a9882921a962fcb3f75cba1af63564c51f70298ac18b270144c2ebc5206beb5d7cb2ddd4",
+    "country": "Bangladesh",
+    "phone": "01736392150",
+    "dateOfBirth": "2026-12-06",
+    "createdAt": 1796490621473,
+    "kycStatus": "VERIFIED",
+    "kycSubmission": {
+      "documentType": "national_id",
+      "maskedDocumentNumber": "••••7789",
+      "issuingCountry": "Bangladesh",
+      "submittedAt": 1796548484560,
+      "hasFrontPhoto": false,
+      "hasBackPhoto": false,
+      "hasDocumentFile": false,
+      "frontMime": "image/jpeg",
+      "backMime": "image/jpeg"
+    },
+    "kycFiles": null,
+    "account": {
+      "activeMode": "DEMO",
+      "ledgerUpdatedAt": 1796806364436,
+      "demo": {
+        "balance": 10001.84,
+        "activeTrades": [],
+        "closedTrades": [
+          {
+            "id": "tr-0a3ce729-a173-492b-9980-bb13f58aae2f",
+            "symbol": "EURUSD_OTC",
+            "pair": "EUR/USD (OTC)",
+            "direction": "UP",
+            "amount": 1,
+            "payoutPercent": 92,
+            "entryPrice": 1.09114,
+            "openedAt": 1796719225340,
+            "expiresAt": 1796719285340,
+            "durationSeconds": 60,
+            "closePrice": 1.09118,
+            "settledAt": 1796719286056,
+            "outcome": "WON",
+            "profitLoss": 0.92,
+            "totalReturn": 1.92
+          },
+          {
+            "id": "tr-5096b767-9cd3-4462-a561-5457387b0632",
+            "symbol": "EURUSD_OTC",
+            "pair": "EUR/USD (OTC)",
+            "direction": "UP",
+            "amount": 1,
+            "payoutPercent": 92,
+            "entryPrice": 1.09115,
+            "openedAt": 1796719223819,
+            "expiresAt": 1796719283819,
+            "durationSeconds": 60,
+            "closePrice": 1.09119,
+            "settledAt": 1796719284055,
+            "outcome": "WON",
+            "profitLoss": 0.92,
+            "totalReturn": 1.92
+          }
+        ],
+        "transactions": [
+          {
+            "id": "tx-677f106a-5660-462f-a9f1-d3e091eb9e72",
+            "type": "TRADE_WIN",
+            "amount": 1.92,
+            "balanceAfter": 10001.84,
+            "methodOrAsset": "EUR/USD (OTC) (UP)",
+            "status": "COMPLETED",
+            "timestamp": 1796719286056,
+            "note": "Won +$0.92 payout"
+          },
+          {
+            "id": "tx-cfb59530-434a-4030-81d5-7315255bed47",
+            "type": "TRADE_WIN",
+            "amount": 1.92,
+            "balanceAfter": 9999.92,
+            "methodOrAsset": "EUR/USD (OTC) (UP)",
+            "status": "COMPLETED",
+            "timestamp": 1796719284055,
+            "note": "Won +$0.92 payout"
+          },
+          {
+            "id": "tx-8306f7a5-9a26-4743-ab7d-13a5c98e23fa",
+            "type": "DEPOSIT",
+            "amount": 10000,
+            "balanceAfter": 10000,
+            "methodOrAsset": "Demo Practice Account",
+            "status": "COMPLETED",
+            "timestamp": 1796490621473,
+            "note": "Initial virtual demo credit"
+          }
+        ]
+      },
+      "live": {
+        "balance": 0,
+        "activeTrades": [],
+        "closedTrades": [],
+        "transactions": [
+          {
+            "id": "tx-67935ef4-1b44-452a-9ea1-5a748d50dae4",
+            "type": "DEPOSIT",
+            "amount": 10000,
+            "balanceAfter": 0,
+            "methodOrAsset": "USDT (TRC-20)",
+            "status": "COMPLETED",
+            "timestamp": 1796557118215,
+            "note": "Approved USDT (TRC-20) deposit · TxID 46946551713347...",
+            "txHash": "469465517133479936",
+            "network": "TRC20",
+            "requestId": "dep-2cc279f5-843b-48d3-a2ed-7ced21286458"
+          }
+        ]
+      }
+    }
+  }
+]

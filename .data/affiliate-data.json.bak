@@ -1,0 +1,15 @@
+{
+  "settings": {
+    "enabled": true,
+    "defaultModel": "HYBRID",
+    "subAffiliatePercent": 5,
+    "minPayout": 100,
+    "weeklyPayoutDay": "Every Tuesday",
+    "autoApprovePartners": true
+  },
+  "hasLocalSettingsEdits": false,
+  "partners": [],
+  "attributions": [],
+  "payouts": [],
+  "ledgerEvents": []
+}

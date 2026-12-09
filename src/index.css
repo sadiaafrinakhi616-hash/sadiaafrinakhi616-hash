@@ -1,0 +1,151 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Outfit", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-terminal-bg: #0b0e11;
+  --color-terminal-surface: #151a21;
+  --color-terminal-elevated: #1c232d;
+  --color-up: #00c853;
+  --color-down: #ff1744;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    overflow-x: hidden;
+    color-scheme: dark;
+    background-color: #0b0e11;
+    color: #f1f5f9;
+    font-family: var(--font-sans);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Theme surface overrides for Twilight & Light Mode */
+html[data-theme='twilight'] body,
+html[data-theme='twilight'] #root {
+  background-color: #111827;
+}
+
+html[data-theme='twilight'] header,
+html[data-theme='twilight'] aside.lg\:flex {
+  background-color: #1a2335 !important;
+  border-color: rgba(148, 163, 184, 0.14) !important;
+}
+
+html[data-theme='twilight'] aside[aria-label='Trade Execution Panel'] {
+  background-color: #1e283b !important;
+  border-color: rgba(148, 163, 184, 0.14) !important;
+}
+
+html[data-theme='light'],
+html[data-theme='light'] body,
+html[data-theme='light'] #root {
+  color-scheme: light;
+  background-color: #e2e8f0;
+  color: #0f172a;
+}
+
+html[data-theme='light'] header,
+html[data-theme='light'] aside.lg\:flex,
+html[data-theme='light'] aside[aria-label='Mobile Trade Execution Dock'],
+html[data-theme='light'] nav[aria-label='Mobile Navigation'] {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+}
+
+html[data-theme='light'] aside[aria-label='Trade Execution Panel'] {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+}
+
+html[data-theme='light'] aside[aria-label='Trade Execution Panel'] [data-testid='desktop-right-history'],
+html[data-theme='light'] aside[aria-label='Trade Execution Panel'] [data-testid='desktop-right-history'] > div > div {
+  background-color: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+}
+
+html[data-theme='light'] header [data-testid='account-switcher-trigger'],
+html[data-theme='light'] header [data-testid='topbar-profile-btn'],
+html[data-theme='light'] header [data-testid='topbar-login-btn'] {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.15) !important;
+}
+
+html[data-theme='light'] aside[aria-label='Trade Execution Panel'] .text-white,
+html[data-theme='light'] header .text-white,
+html[data-theme='light'] aside.lg\:flex .text-white {
+  color: #0f172a;
+}
+
+html[data-theme='light'] aside[aria-label='Trade Execution Panel'] [data-testid='desktop-buy-btn'],
+html[data-theme='light'] aside[aria-label='Trade Execution Panel'] [data-testid='desktop-sell-btn'] {
+  color: #ffffff !important;
+}
+
+html[data-theme='light'] aside[aria-label='Trade Execution Panel'] .bg-\[\#1a202c\] {
+  background-color: #f1f5f9 !important;
+  color: #475569 !important;
+}
+
+html[data-theme='light'] aside[aria-label='Trade Execution Panel'] .bg-\[\#151a24\] {
+  background-color: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+}
+
+html[data-theme='light'] [data-testid='desktop-chart-toolbar'] [data-testid='asset-selector-trigger'] {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+  color: #0f172a !important;
+}
+
+html[data-theme='light'] [data-testid='desktop-chart-toolbar'] [data-testid='asset-selector-trigger'] .text-white {
+  color: #0f172a !important;
+}
+
+html[data-theme='light'] [data-testid='desktop-chart-toolbar'] [data-testid='asset-selector-trigger'] .text-amber-400 {
+  color: #d97706 !important;
+}
+
+html[data-theme='light'] [data-testid='desktop-chart-toolbar'] [data-testid='asset-selector-trigger'] .text-slate-400 {
+  color: #475569 !important;
+}
+
+/* Custom sleek dark scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0b0e11;
+}
+
+html[data-theme='light'] ::-webkit-scrollbar-track {
+  background: #e2e8f0;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #27313f;
+  border-radius: 3px;
+}
+
+html[data-theme='light'] ::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #374457;
+}
+

@@ -1,0 +1,1128 @@
+{
+  "entities": {
+    "PaymentMethod": {
+      "title": "Payment Method Configuration",
+      "description": "Public deposit/withdrawal payment channel metadata and admin-configured receiving wallet address or pay ID.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique payment method identifier.",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "label": {
+          "type": "string",
+          "description": "Display label shown in Deposit and Withdrawal modals.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "networkName": {
+          "type": "string",
+          "description": "Payment network or channel subtitle.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "address": {
+          "type": "string",
+          "description": "Admin-configured receiving wallet address, Pay ID, or account number.",
+          "minLength": 4,
+          "maxLength": 180
+        },
+        "minAmount": {
+          "type": "number",
+          "description": "Minimum deposit or withdrawal amount in USD."
+        },
+        "confirmations": {
+          "type": "string",
+          "description": "Expected verification / confirmation time description.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Master channel availability switch."
+        },
+        "allowDeposit": {
+          "type": "boolean",
+          "description": "Whether traders can deposit using this channel."
+        },
+        "allowWithdraw": {
+          "type": "boolean",
+          "description": "Whether traders can withdraw using this channel."
+        },
+        "kind": {
+          "type": "string",
+          "description": "Channel type classification.",
+          "enum": ["TRC20", "BEP20", "CUSTOM"]
+        },
+        "hasCustomScanner": {
+          "type": "boolean",
+          "description": "Indicates if an admin uploaded a local QR scanner image."
+        },
+        "scannerUpdatedAt": {
+          "type": "number",
+          "description": "Epoch timestamp of the last custom scanner upload."
+        },
+        "category": {
+          "type": "string",
+          "description": "Modal category bucket.",
+          "enum": ["E_PAY", "BANKS", "CRYPTO"]
+        },
+        "popular": {
+          "type": "boolean",
+          "description": "Featured inside the Popular tab."
+        },
+        "iconKey": {
+          "type": "string",
+          "description": "Icon identifier token.",
+          "maxLength": 40
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Deterministic display sort order."
+        },
+        "isPublicCatalog": {
+          "type": "boolean",
+          "description": "Marks non-PII catalog entry readable by deposit/withdraw terminals."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "Firebase UID of the verified admin who saved this record.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when first persisted to Cloud Firestore."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "networkName",
+        "address",
+        "minAmount",
+        "confirmations",
+        "enabled",
+        "allowDeposit",
+        "allowWithdraw",
+        "kind",
+        "hasCustomScanner",
+        "isPublicCatalog",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlatformSettings": {
+      "title": "Platform Market & OTC Configuration",
+      "description": "Admin-saved market payout percentages and OTC engine controls persisted across deployments.",
+      "type": "object",
+      "properties": {
+        "payouts": {
+          "type": "object",
+          "description": "Map of AssetSymbol to payout percentage (10-99)."
+        },
+        "otcControls": {
+          "type": "object",
+          "description": "Map of OtcSymbol to market control settings."
+        },
+        "isPublicCatalog": {
+          "type": "boolean",
+          "description": "Marks non-PII platform config readable by trading terminals."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "Firebase UID of the verified admin who saved this configuration.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "payouts",
+        "otcControls",
+        "isPublicCatalog",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "KycStatusRecord": {
+      "title": "Hashed KYC Verification Status",
+      "description": "Non-PII verification registry keyed by SHA-256 hash of canonical email so VERIFIED status persists across updates and logins without exposing PII.",
+      "type": "object",
+      "properties": {
+        "emailHash": {
+          "type": "string",
+          "description": "Lowercase 64-character SHA-256 hex digest of canonical email.",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "kycStatus": {
+          "type": "string",
+          "description": "Authoritative KYC verification state.",
+          "enum": ["VERIFIED", "UNVERIFIED"]
+        },
+        "documentType": {
+          "type": "string",
+          "description": "Verified ID document classification.",
+          "enum": ["national_id", "passport", "drivers_license"]
+        },
+        "maskedDocumentNumber": {
+          "type": "string",
+          "description": "Redacted document identifier.",
+          "maxLength": 30
+        },
+        "issuingCountry": {
+          "type": "string",
+          "description": "Document issuing country.",
+          "maxLength": 60
+        },
+        "verifiedAt": {
+          "type": "number",
+          "description": "Epoch timestamp when KYC status was last updated."
+        },
+        "isVerifiedRegistry": {
+          "type": "boolean",
+          "description": "Registry validity marker."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "Firebase UID of verified admin who set this status.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": [
+        "emailHash",
+        "kycStatus",
+        "isVerifiedRegistry",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminTraderBackup": {
+      "title": "Admin Trader Account Backup",
+      "description": "Admin-only encrypted/hashed trader account metadata backup for disaster recovery across container resets.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Internal trader ID.",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Trader display name.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "description": "Trader email address.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "passwordHash": {
+          "type": "string",
+          "description": "Salted scrypt credential digest.",
+          "minLength": 10,
+          "maxLength": 220
+        },
+        "country": {
+          "type": "string",
+          "description": "Trader country.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "phone": {
+          "type": "string",
+          "description": "Trader phone.",
+          "maxLength": 40
+        },
+        "dateOfBirth": {
+          "type": "string",
+          "description": "Trader DOB.",
+          "maxLength": 20
+        },
+        "kycStatus": {
+          "type": "string",
+          "description": "Account KYC state.",
+          "enum": ["UNVERIFIED", "PENDING_REVIEW", "VERIFIED"]
+        },
+        "demoBalance": {
+          "type": "number",
+          "description": "Trader demo balance."
+        },
+        "liveBalance": {
+          "type": "number",
+          "description": "Trader live balance."
+        },
+        "activeMode": {
+          "type": "string",
+          "description": "Active wallet mode.",
+          "enum": ["DEMO", "LIVE"]
+        },
+        "accountCreatedAt": {
+          "type": "number",
+          "description": "Epoch registration timestamp."
+        },
+        "documentType": {
+          "type": "string",
+          "description": "Submitted document type.",
+          "enum": ["national_id", "passport", "drivers_license"]
+        },
+        "maskedDocumentNumber": {
+          "type": "string",
+          "description": "Redacted document number.",
+          "maxLength": 30
+        },
+        "issuingCountry": {
+          "type": "string",
+          "description": "Document issuing country.",
+          "maxLength": 60
+        },
+        "submittedAt": {
+          "type": "number",
+          "description": "Epoch submission timestamp."
+        },
+        "ledgerUpdatedAt": {
+          "type": "number",
+          "description": "Epoch timestamp of the latest wallet balance, trade settlement, deposit, or withdrawal change."
+        },
+        "depositedMethodIds": {
+          "type": "array",
+          "description": "List of payment method IDs deposited by this trader for withdrawal channel continuity.",
+          "items": {
+            "type": "string",
+            "maxLength": 40
+          }
+        },
+        "isAdminBackup": {
+          "type": "boolean",
+          "description": "Marks admin-only backup doc."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "Firebase UID of verified admin.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": [
+        "id",
+        "fullName",
+        "email",
+        "passwordHash",
+        "country",
+        "kycStatus",
+        "demoBalance",
+        "liveBalance",
+        "activeMode",
+        "accountCreatedAt",
+        "isAdminBackup",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminWalletRequestBackup": {
+      "title": "Admin Wallet Request Backup",
+      "description": "Admin-only deposit and withdrawal request backup for preserving approved/pending wallet history across updates.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique deposit or withdrawal request ID.",
+          "minLength": 4,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "requestKind": {
+          "type": "string",
+          "description": "Whether this record is a deposit or withdrawal request.",
+          "enum": ["DEPOSIT", "WITHDRAWAL"]
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner trader ID.",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "description": "Owner display name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "userEmail": {
+          "type": "string",
+          "description": "Owner email address.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "methodId": {
+          "type": "string",
+          "description": "Payment channel identifier.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "network": {
+          "type": "string",
+          "description": "Payment network or channel display label.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "addressOrWallet": {
+          "type": "string",
+          "description": "Destination withdrawal address or receiving deposit wallet.",
+          "maxLength": 180
+        },
+        "txHash": {
+          "type": "string",
+          "description": "Transaction hash or reference ID for deposits.",
+          "maxLength": 160
+        },
+        "amount": {
+          "type": "number",
+          "description": "USD request amount."
+        },
+        "promoCode": {
+          "type": "string",
+          "description": "Optional applied deposit promo code.",
+          "maxLength": 24
+        },
+        "bonusPercent": {
+          "type": "number",
+          "description": "Optional applied bonus percentage."
+        },
+        "bonusAmount": {
+          "type": "number",
+          "description": "Optional calculated USD bonus credited with deposit."
+        },
+        "status": {
+          "type": "string",
+          "description": "Current review status.",
+          "enum": ["PENDING", "APPROVED", "REJECTED"]
+        },
+        "requestCreatedAt": {
+          "type": "number",
+          "description": "Epoch timestamp when the request was submitted."
+        },
+        "reviewedAt": {
+          "type": "number",
+          "description": "Epoch timestamp when reviewed by admin."
+        },
+        "reviewNote": {
+          "type": "string",
+          "description": "Optional admin review note.",
+          "maxLength": 200
+        },
+        "isAdminBackup": {
+          "type": "boolean",
+          "description": "Marks admin-only backup doc."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "Firebase UID of verified admin.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": [
+        "id",
+        "requestKind",
+        "userId",
+        "userName",
+        "userEmail",
+        "network",
+        "addressOrWallet",
+        "amount",
+        "status",
+        "requestCreatedAt",
+        "isAdminBackup",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "Verified Platform Administrator",
+      "description": "Allowlisted administrator UID record for RBAC enforcement.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "Verified admin email address.",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when admin entry was registered."
+        }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "AdminNotification": {
+      "title": "Admin Broadcast Notification",
+      "description": "Public platform announcement sent from the Admin Dashboard to all desktop and mobile users.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique broadcast notification ID.",
+          "minLength": 4,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Notification headline.",
+          "minLength": 2,
+          "maxLength": 90
+        },
+        "message": {
+          "type": "string",
+          "description": "Notification body text.",
+          "minLength": 3,
+          "maxLength": 600
+        },
+        "category": {
+          "type": "string",
+          "description": "Notification priority category.",
+          "enum": ["INFO", "IMPORTANT", "PROMO"]
+        },
+        "sentAt": {
+          "type": "number",
+          "description": "Epoch timestamp in milliseconds when the admin sent the broadcast."
+        },
+        "isPublicNotification": {
+          "type": "boolean",
+          "description": "Marks non-PII announcement readable by all users."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "Firebase UID of the verified admin who sent the broadcast.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "message",
+        "category",
+        "sentAt",
+        "isPublicNotification",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BonusPromoCode": {
+      "title": "Deposit Bonus Promo Code",
+      "description": "Admin-configured promo code granting a percentage deposit bonus across all payment methods.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique promo code document ID.",
+          "minLength": 4,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "code": {
+          "type": "string",
+          "description": "Uppercase promo code string (3-24 chars).",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9_-]+$"
+        },
+        "bonusPercent": {
+          "type": "number",
+          "description": "Bonus percentage credited on top of deposit (1-500%)."
+        },
+        "minDeposit": {
+          "type": "number",
+          "description": "Minimum USD deposit required to activate bonus."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether promo code is currently active."
+        },
+        "codeCreatedAt": {
+          "type": "number",
+          "description": "Epoch timestamp in milliseconds when the code was created."
+        },
+        "codeUpdatedAt": {
+          "type": "number",
+          "description": "Epoch timestamp in milliseconds when the code was last updated."
+        },
+        "isPublicPromo": {
+          "type": "boolean",
+          "description": "Marks non-PII promo catalog entry readable for server validation hydration."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "Firebase UID of the verified admin.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": [
+        "id",
+        "code",
+        "bonusPercent",
+        "minDeposit",
+        "enabled",
+        "codeCreatedAt",
+        "codeUpdatedAt",
+        "isPublicPromo",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AffiliateProgramConfig": {
+      "title": "Affiliate Program Configuration",
+      "description": "Public affiliate program tier defaults, sub-affiliate rate, and minimum payout threshold managed by the owner admin.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether new partners can join and earn commissions."
+        },
+        "defaultModel": {
+          "type": "string",
+          "description": "Default commission model for new affiliate partners.",
+          "enum": ["REVSHARE", "TURNOVER", "HYBRID"]
+        },
+        "subAffiliatePercent": {
+          "type": "number",
+          "description": "Secondary commission percent earned from sub-affiliate partner earnings (0-50)."
+        },
+        "minPayout": {
+          "type": "number",
+          "description": "Minimum USD affiliate balance required to request a payout."
+        },
+        "weeklyPayoutDay": {
+          "type": "string",
+          "description": "Displayed weekly payout schedule cadence.",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "autoApprovePartners": {
+          "type": "boolean",
+          "description": "Whether traders joining /affiliate activate immediately."
+        },
+        "isPublicCatalog": {
+          "type": "boolean",
+          "description": "Marks non-PII program configuration readable by partner terminals."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "Firebase UID of verified admin.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": [
+        "enabled",
+        "defaultModel",
+        "subAffiliatePercent",
+        "minPayout",
+        "weeklyPayoutDay",
+        "autoApprovePartners",
+        "isPublicCatalog",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminAffiliateBackup": {
+      "title": "Admin Affiliate Partner Backup",
+      "description": "Admin-only affiliate partner account backup preserving partner codes, levels, clicks, FTDs, earnings, and campaigns.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique partner ID.",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Linked trader account userId.",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Partner display name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "description": "Partner email address.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "partnerCode": {
+          "type": "string",
+          "description": "Unique uppercase referral code.",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9_-]+$"
+        },
+        "status": {
+          "type": "string",
+          "description": "Partner account status.",
+          "enum": ["ACTIVE", "SUSPENDED"]
+        },
+        "commissionModel": {
+          "type": "string",
+          "description": "Partner commission calculation mode.",
+          "enum": ["REVSHARE", "TURNOVER", "HYBRID"]
+        },
+        "level": {
+          "type": "number",
+          "description": "Quotex-style tier level (1-7)."
+        },
+        "customRevSharePercent": {
+          "type": "number",
+          "description": "Optional admin override RevShare percentage."
+        },
+        "customTurnoverPercent": {
+          "type": "number",
+          "description": "Optional admin override Turnover percentage."
+        },
+        "parentPartnerId": {
+          "type": "string",
+          "description": "Optional sub-affiliate parent partner ID.",
+          "maxLength": 64
+        },
+        "parentPartnerCode": {
+          "type": "string",
+          "description": "Optional sub-affiliate parent partner code.",
+          "maxLength": 24
+        },
+        "clicksCount": { "type": "number" },
+        "registrationsCount": { "type": "number" },
+        "ftdCount": { "type": "number" },
+        "totalDepositsAmount": { "type": "number" },
+        "totalTurnoverAmount": { "type": "number" },
+        "revShareEarned": { "type": "number" },
+        "turnoverEarned": { "type": "number" },
+        "subAffiliateEarned": { "type": "number" },
+        "manualAdjustment": { "type": "number" },
+        "totalWithdrawn": { "type": "number" },
+        "pendingWithdrawal": { "type": "number" },
+        "partnerCreatedAt": { "type": "number" },
+        "isAdminBackup": {
+          "type": "boolean",
+          "description": "Marks admin-only affiliate backup doc."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "fullName",
+        "email",
+        "partnerCode",
+        "status",
+        "commissionModel",
+        "level",
+        "clicksCount",
+        "registrationsCount",
+        "ftdCount",
+        "totalDepositsAmount",
+        "totalTurnoverAmount",
+        "revShareEarned",
+        "turnoverEarned",
+        "subAffiliateEarned",
+        "manualAdjustment",
+        "totalWithdrawn",
+        "pendingWithdrawal",
+        "partnerCreatedAt",
+        "isAdminBackup",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminAffiliatePayoutBackup": {
+      "title": "Admin Affiliate Payout Backup",
+      "description": "Admin-only affiliate partner payout request backup.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "partnerId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "partnerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "partnerEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "partnerCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24
+        },
+        "methodId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "network": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "destinationAddress": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "amount": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "APPROVED", "REJECTED"]
+        },
+        "requestCreatedAt": { "type": "number" },
+        "reviewedAt": { "type": "number" },
+        "reviewNote": { "type": "string", "maxLength": 200 },
+        "isAdminBackup": { "type": "boolean" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "partnerId",
+        "userId",
+        "partnerName",
+        "partnerEmail",
+        "partnerCode",
+        "methodId",
+        "network",
+        "destinationAddress",
+        "amount",
+        "status",
+        "requestCreatedAt",
+        "isAdminBackup",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminAffiliateAttributionBackup": {
+      "title": "Admin Affiliate Attribution Backup",
+      "description": "Admin-only referral attribution backup mapping referred traders to affiliate partners.",
+      "type": "object",
+      "properties": {
+        "traderUserId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "traderNameMasked": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "traderEmailMasked": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "partnerId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "partnerCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24
+        },
+        "campaignId": { "type": "string", "maxLength": 64 },
+        "campaignSlug": { "type": "string", "maxLength": 40 },
+        "registeredAt": { "type": "number" },
+        "ftdTriggered": { "type": "boolean" },
+        "ftdAt": { "type": "number" },
+        "totalDeposited": { "type": "number" },
+        "liveTradesCount": { "type": "number" },
+        "liveTurnover": { "type": "number" },
+        "commissionGenerated": { "type": "number" },
+        "isAdminBackup": { "type": "boolean" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "traderUserId",
+        "traderNameMasked",
+        "traderEmailMasked",
+        "partnerId",
+        "partnerCode",
+        "registeredAt",
+        "ftdTriggered",
+        "totalDeposited",
+        "liveTradesCount",
+        "liveTurnover",
+        "commissionGenerated",
+        "isAdminBackup",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserAccount": {
+      "title": "User Wallet Account State",
+      "description": "Private user-scoped Live/Demo balance and active mode backup keyed by Firebase UID so live balances survive session expiry and container restarts.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "demoBalance": { "type": "number" },
+        "liveBalance": { "type": "number" },
+        "activeMode": {
+          "type": "string",
+          "enum": ["DEMO", "LIVE"]
+        },
+        "ledgerUpdatedAt": { "type": "number" },
+        "depositedMethodIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "isUserAccount": { "type": "boolean" },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "email",
+        "fullName",
+        "demoBalance",
+        "liveBalance",
+        "activeMode",
+        "ledgerUpdatedAt",
+        "isUserAccount",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ConnectionTest": {
+      "title": "Firestore Startup Healthcheck",
+      "description": "Read-only document path used by testConnection() on app initialization.",
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "description": "Connectivity check marker."
+        }
+      },
+      "required": ["ok"]
+    }
+  },
+  "firestore": {
+    "/paymentMethods/{methodId}": {
+      "schema": { "$ref": "#/entities/PaymentMethod" },
+      "description": "Admin-managed deposit & withdrawal payment channels and receiving addresses."
+    },
+    "/platformConfig/{configId}": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Singleton settings document (/platformConfig/settings) holding asset payouts and OTC market settings."
+    },
+    "/kycRegistry/{emailHash}": {
+      "schema": { "$ref": "#/entities/KycStatusRecord" },
+      "description": "Non-PII hashed KYC verification registry looked up by SHA-256 canonical email hash."
+    },
+    "/adminUsers/{userId}": {
+      "schema": { "$ref": "#/entities/AdminTraderBackup" },
+      "description": "Admin-only trader account backup for restoring verified traders and permanent balances across updates."
+    },
+    "/adminWalletRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/AdminWalletRequestBackup" },
+      "description": "Admin-only deposit and withdrawal request backup for permanent wallet history continuity across updates."
+    },
+    "/adminNotifications/{notifId}": {
+      "schema": { "$ref": "#/entities/AdminNotification" },
+      "description": "Admin-sent broadcast notifications readable by all desktop and mobile trading clients."
+    },
+    "/bonusCodes/{codeId}": {
+      "schema": { "$ref": "#/entities/BonusPromoCode" },
+      "description": "Deposit bonus promo codes usable across all payment methods."
+    },
+    "/affiliateProgramConfig/{configId}": {
+      "schema": { "$ref": "#/entities/AffiliateProgramConfig" },
+      "description": "Singleton affiliate program settings (/affiliateProgramConfig/settings)."
+    },
+    "/adminAffiliates/{partnerId}": {
+      "schema": { "$ref": "#/entities/AdminAffiliateBackup" },
+      "description": "Admin-only affiliate partner backup records."
+    },
+    "/adminAffiliatePayouts/{payoutId}": {
+      "schema": { "$ref": "#/entities/AdminAffiliatePayoutBackup" },
+      "description": "Admin-only affiliate partner payout request backup records."
+    },
+    "/adminAffiliateAttributions/{traderId}": {
+      "schema": { "$ref": "#/entities/AdminAffiliateAttributionBackup" },
+      "description": "Admin-only referral attribution backup records."
+    },
+    "/userAccounts/{uid}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user-scoped Live/Demo wallet state persisted across sessions and deployments."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin UID allowlist checked by isAdmin() rule helper."
+    },
+    "/test/{testId}": {
+      "schema": { "$ref": "#/entities/ConnectionTest" },
+      "description": "Startup connection probe path (/test/connection)."
+    }
+  }
+}
