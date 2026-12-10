@@ -23,6 +23,7 @@ import {
   preserveCorruptFileIfPresent,
   readJsonWithBackup,
 } from './diskStorage.ts';
+import { resolveServerDataDir } from './dataDir.ts';
 import type { CloudKycLookupResult } from './firestoreRestHydrate.ts';
 
 export interface WalletLedger {
@@ -61,7 +62,7 @@ export interface StoredUser {
 }
 
 function getDataDir(): string {
-  return path.resolve(process.env.OT_DATA_DIR || path.join(process.cwd(), '.data'));
+  return resolveServerDataDir();
 }
 
 function getUsersFile(): string {

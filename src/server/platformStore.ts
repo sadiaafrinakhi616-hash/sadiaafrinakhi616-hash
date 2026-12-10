@@ -67,6 +67,7 @@ import {
   preserveCorruptFileIfPresent,
   readJsonWithBackup,
 } from './diskStorage.ts';
+import { resolveServerDataDir } from './dataDir.ts';
 import {
   ADMIN_SESSION_MAX_TTL_MS,
   registerAdminSession,
@@ -115,7 +116,7 @@ export interface PlatformVolumeStats {
 }
 
 function getDataDir(): string {
-  return path.resolve(process.env.OT_DATA_DIR || path.join(process.cwd(), '.data'));
+  return resolveServerDataDir();
 }
 
 function getScannersDir(): string {

@@ -23,6 +23,7 @@ import type {
   PaymentMethodConfig,
 } from '../shared/trading.ts';
 import type { AffiliateProgramSettings } from '../shared/affiliate.ts';
+import { resolveFirebaseConfigPath } from './dataDir.ts';
 
 interface FirebaseClientConfig {
   projectId: string;
@@ -58,7 +59,7 @@ const REQUEST_TIMEOUT_MS = 3200;
 
 function readFirebaseClientConfig(): FirebaseClientConfig | null {
   try {
-    const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+    const configPath = resolveFirebaseConfigPath();
     if (!fs.existsSync(configPath)) return null;
     const raw = JSON.parse(fs.readFileSync(configPath, 'utf8')) as Partial<FirebaseClientConfig>;
     if (!raw.projectId || !raw.apiKey) return null;

@@ -1,5 +1,15 @@
 [
   {
+    "id": "mail-98b3cded-6c6d-4b3b-9ba1-46aa4c45e462",
+    "kind": "WITHDRAW_OTP",
+    "to": "verify.otp2@gmail.com",
+    "subject": "Withdrawal Verification Code ($50.00) - Option Trading",
+    "messagePreview": "Hello Verify Otp Two,\n\nUse this 6-digit OTP verification code to confirm your withdrawal request:\n\nOTP Code: ****** (delivered to user inbox)\nAmount: $50.00\nMethod: USDT (TRC-20)\nDestination: TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE\n\nThis code expires in 5 minutes. Do not share this code with anyone.",
+    "deliveryMode": "SENT",
+    "provider": "CUSTOM_SMTP",
+    "createdAt": 1796892559935
+  },
+  {
     "id": "mail-465e68a9-2194-4b46-b26c-4000b7137bb8",
     "kind": "WITHDRAW_OTP",
     "to": "verify.otp2@gmail.com",

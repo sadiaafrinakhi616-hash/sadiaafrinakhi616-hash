@@ -30,9 +30,10 @@ import { mergeLiveTickIntoOtcCandles, type Candle } from '../utils/candles.ts';
 import { getOtcControl, getOtcControls } from './platformStore.ts';
 import { getRealForexTickers } from './realForexEngine.ts';
 import { getActiveExternalOtcPrice, isExternalOtcConfigured } from './otcExternalFeed.ts';
+import { resolveServerDataDir } from './dataDir.ts';
 
 function getOtcDataDir(): string {
-  return path.resolve(process.env.OT_DATA_DIR || path.join(process.cwd(), '.data'));
+  return resolveServerDataDir();
 }
 
 function getDefaultOtcMarketsFile(): string {

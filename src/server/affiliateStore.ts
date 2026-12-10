@@ -31,6 +31,7 @@ import {
   preserveCorruptFileIfPresent,
   readJsonWithBackup,
 } from './diskStorage.ts';
+import { resolveServerDataDir } from './dataDir.ts';
 import { fetchCloudAffiliateProgramConfigRest } from './firestoreRestHydrate.ts';
 
 export interface AffiliateStoreData {
@@ -49,7 +50,7 @@ export interface AffiliatePartnerSummaryItem extends AffiliatePartner {
 }
 
 function getDataDir(): string {
-  return path.resolve(process.env.OT_DATA_DIR || path.join(process.cwd(), '.data'));
+  return resolveServerDataDir();
 }
 
 function getAffiliateFile(): string {

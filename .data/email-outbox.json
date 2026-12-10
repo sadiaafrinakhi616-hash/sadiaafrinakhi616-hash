@@ -1,5 +1,15 @@
 [
   {
+    "id": "mail-786d1fce-1e25-4459-904f-03b3e1cf3cdc",
+    "kind": "LOGIN_OTP",
+    "to": "demo@optiontrading.app",
+    "subject": "Login Verification Code - Option Trading",
+    "messagePreview": "Hello Demo Trader,\n\nUse this 6-digit OTP verification code to log in to your Option Trading account (demo@optiontrading.app):\n\nOTP Code: ****** (delivered to user inbox)\n\nThis code expires in 5 minutes. If you did not try to sign in, you can safely ignore this email.",
+    "deliveryMode": "SENT",
+    "provider": "CUSTOM_SMTP",
+    "createdAt": 1796895013575
+  },
+  {
     "id": "mail-98b3cded-6c6d-4b3b-9ba1-46aa4c45e462",
     "kind": "WITHDRAW_OTP",
     "to": "verify.otp2@gmail.com",

@@ -1,0 +1,15 @@
+[
+  {
+    "challengeId": "otp-e792570e-112e-4e33-96d2-42bef38ae8fc",
+    "purpose": "LOGIN",
+    "userId": "usr-demo-trader",
+    "email": "demo@optiontrading.app",
+    "rememberMe": true,
+    "otpHash": "9746c04b7c1b6d9bc3bbe87262b363566aeb5a7ac7a59d4b10a534a1d05c2985",
+    "attemptsLeft": 5,
+    "consumed": false,
+    "createdAt": 1796895010549,
+    "expiresAt": 1796895310549,
+    "resendAvailableAt": 1796895040549
+  }
+]
