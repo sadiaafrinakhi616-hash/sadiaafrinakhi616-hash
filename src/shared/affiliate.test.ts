@@ -5,6 +5,7 @@ import {
   buildSubAffiliateInviteUrl,
   calculateLiveTradeAffiliateCommission,
   calculatePartnerEarningsSummary,
+  extractReferralParamsFromLocation,
   getAffiliateTierForFtds,
   getEffectivePartnerRates,
   isValidPartnerCode,
@@ -131,4 +132,17 @@ test('code normalization, URL builders, and email masking sanitize safely', () =
     'https://broker.example.com/affiliate?sub=ALEX77'
   );
   assert.equal(maskTraderEmail('john.doe@gmail.com'), 'jo***@gmail.com');
+});
+
+test('extractReferralParamsFromLocation supports /r/:code SPA paths and ?ref= query params', () => {
+  assert.deepEqual(extractReferralParamsFromLocation('/r/vip_alex', '?cmp=yt1&sub=boss9'), {
+    partnerCode: 'VIP_ALEX',
+    campaignSlug: 'yt1',
+    subAffiliateCode: 'BOSS9',
+  });
+  assert.deepEqual(extractReferralParamsFromLocation('/', '?ref=king88&cmp=tele'), {
+    partnerCode: 'KING88',
+    campaignSlug: 'tele',
+    subAffiliateCode: '',
+  });
 });

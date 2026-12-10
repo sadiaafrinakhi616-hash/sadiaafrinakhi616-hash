@@ -351,3 +351,20 @@ export function maskTraderEmail(email: string): string {
   const domain = clean.slice(at + 1);
   return `${local.slice(0, 2)}***@${domain}`;
 }
+
+export function extractReferralParamsFromLocation(
+  pathname: string,
+  search: string
+): { partnerCode: string; campaignSlug: string; subAffiliateCode: string } {
+  const params = new URLSearchParams(search);
+  let partnerCode = normalizePartnerCode(params.get('ref'));
+  if (!partnerCode) {
+    const pathMatch = /^\/r\/([^/]+)\/?$/i.exec(pathname.trim());
+    if (pathMatch?.[1]) {
+      partnerCode = normalizePartnerCode(decodeURIComponent(pathMatch[1]));
+    }
+  }
+  const campaignSlug = normalizeCampaignSlug(params.get('cmp'));
+  const subAffiliateCode = normalizePartnerCode(params.get('sub'));
+  return { partnerCode, campaignSlug, subAffiliateCode };
+}

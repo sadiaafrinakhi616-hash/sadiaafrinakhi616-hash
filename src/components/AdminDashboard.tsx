@@ -100,6 +100,7 @@ import {
   loadNotificationsFromCloud,
   loadPaymentMethodsFromCloud,
   loadPlatformSettingsFromCloud,
+  loadUserAccountsFromCloud,
   loadWalletRequestsFromCloud,
   saveAffiliateProgramConfigToCloud,
   saveBonusCodeToCloud,
@@ -575,7 +576,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           clearSensitiveDashboardState();
         }
       } else if (parsed.isBackendUnavailable) {
-        setAuthError(parsed.error);
+        setAuthError(
+          'Admin API server is not connected on this static host. Configure VITE_API_BASE_URL in Netlify (or proxy /api/* in netlify.toml) to connect your backend server.'
+        );
       }
     } catch {
       // Leave status screen interactive
@@ -750,6 +753,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           cloudMethods,
           cloudSettings,
           cloudTraders,
+          cloudUserAccounts,
           cloudWalletRequests,
           cloudNotifications,
           cloudBonusCodes,
@@ -761,6 +765,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           loadPaymentMethodsFromCloud(),
           loadPlatformSettingsFromCloud(),
           loadAdminUsersFromCloud(),
+          loadUserAccountsFromCloud().catch(() => []),
           loadWalletRequestsFromCloud(),
           loadNotificationsFromCloud(),
           loadBonusCodesFromCloud(),
@@ -782,6 +787,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             payouts: cloudSettings?.payouts,
             otcControls: cloudSettings?.otcControls,
             traders: cloudTraders,
+            userAccounts: cloudUserAccounts,
             walletRequests: cloudWalletRequests,
             notifications: cloudNotifications,
             bonusCodes: cloudBonusCodes,
@@ -3486,7 +3492,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <div className="w-16 h-16 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 overflow-hidden">
                             {method.hasCustomScanner && !failedScannerIds[method.id] ? (
                               <img
-                                src={`/api/payment-methods/${method.id}/scanner?v=${method.scannerUpdatedAt ?? 1}`}
+                                src={resolveApiUrl(
+                                  `/api/payment-methods/${method.id}/scanner?v=${method.scannerUpdatedAt ?? 1}`
+                                )}
                                 alt={`${method.label} uploaded scanner`}
                                 data-testid={`admin-scanner-preview-${method.id}`}
                                 onError={() =>

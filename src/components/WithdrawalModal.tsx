@@ -92,6 +92,8 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState<string | null>(null);
   const otpInputRef = useRef<HTMLInputElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (availableMethods.length === 0) {
@@ -115,12 +117,16 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
     setOtpPrompt(null);
     setOtpCode('');
     setResendCooldown(0);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open]);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;

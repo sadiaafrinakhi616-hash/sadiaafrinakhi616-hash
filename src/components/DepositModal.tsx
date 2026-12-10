@@ -226,7 +226,9 @@ export const DepositModal: React.FC<DepositModalProps> = ({
 
   const customScannerUrl =
     selectedMethod && selectedMethod.hasCustomScanner && !scannerImgFailed
-      ? `/api/payment-methods/${selectedMethod.id}/scanner?v=${selectedMethod.scannerUpdatedAt ?? 1}`
+      ? resolveApiUrl(
+          `/api/payment-methods/${selectedMethod.id}/scanner?v=${selectedMethod.scannerUpdatedAt ?? 1}`
+        )
       : '';
   const displayedQrSrc = customScannerUrl || qrDataUrl;
 

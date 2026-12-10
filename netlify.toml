@@ -1,0 +1,31 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# Optional same-origin API proxy when hosting the Express backend separately
+# (e.g. Cloud Run, Railway, Render). Either set VITE_API_BASE_URL in Netlify
+# Site Settings -> Environment Variables, or uncomment the redirect below with
+# your backend origin:
+# [[redirects]]
+#   from = "/api/*"
+#   to = "https://YOUR_BACKEND_HOST/api/:splat"
+#   status = 200
+#   force = true
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

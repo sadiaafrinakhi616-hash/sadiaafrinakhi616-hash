@@ -72,6 +72,61 @@ export function buildCookieHeader(params: {
   return attrs.join('; ');
 }
 
+export function isAllowedCorsOrigin(
+  originHeader: string | undefined,
+  allowedEntries: readonly string[]
+): boolean {
+  const rawOrigin = typeof originHeader === 'string' ? originHeader.trim().replace(/\/+$/, '') : '';
+  if (!rawOrigin) return false;
+
+  let parsedOrigin: URL;
+  try {
+    parsedOrigin = new URL(rawOrigin);
+  } catch {
+    return false;
+  }
+
+  const originProtocol = parsedOrigin.protocol.toLowerCase();
+  const originHost = parsedOrigin.host.toLowerCase();
+  const originHostname = parsedOrigin.hostname.toLowerCase();
+  const normalizedOrigin = `${originProtocol}//${originHost}`;
+
+  for (const entry of allowedEntries) {
+    const clean = entry.trim().replace(/\/+$/, '');
+    if (!clean) continue;
+
+    // Support explicit wildcard subdomain entries like "https://*.netlify.app"
+    const wildcardMatch = /^(https?):\/\/\*\.([a-z0-9.-]+(?::\d+)?)$/i.exec(clean);
+    if (wildcardMatch) {
+      const expectedProto = `${wildcardMatch[1].toLowerCase()}:`;
+      const suffixHost = wildcardMatch[2].toLowerCase();
+      if (originProtocol !== expectedProto) continue;
+      if (suffixHost.includes(':')) {
+        const [suffixName, suffixPort] = suffixHost.split(':');
+        if (parsedOrigin.port === suffixPort && originHostname.endsWith(`.${suffixName}`)) {
+          return true;
+        }
+      } else if (!parsedOrigin.port && originHostname.endsWith(`.${suffixHost}`)) {
+        return true;
+      }
+      continue;
+    }
+
+    try {
+      const parsedEntry = new URL(clean);
+      if (`${parsedEntry.protocol.toLowerCase()}//${parsedEntry.host.toLowerCase()}` === normalizedOrigin) {
+        return true;
+      }
+    } catch {
+      if (clean.toLowerCase() === originHost) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
 export function isSameOriginMutation(params: {
   method?: string;
   headers: IncomingHttpHeaders | Record<string, string | string[] | undefined>;
@@ -116,20 +171,12 @@ export function isSameOriginMutation(params: {
       // ignore invalid APP_URL
     }
   }
-  if (Array.isArray(params.extraAllowedOrigins)) {
-    for (const extra of params.extraAllowedOrigins) {
-      const clean = extra.trim();
-      if (!clean) continue;
-      try {
-        const parsed = new URL(clean);
-        if (parsed.host) allowedHosts.add(parsed.host.toLowerCase());
-      } catch {
-        allowedHosts.add(clean.toLowerCase());
-      }
-    }
-  }
 
   if (allowedHosts.has(originHost)) {
+    return true;
+  }
+
+  if (Array.isArray(params.extraAllowedOrigins) && isAllowedCorsOrigin(origin, params.extraAllowedOrigins)) {
     return true;
   }
 

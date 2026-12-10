@@ -51,6 +51,8 @@ import {
   findUserByEmail,
   findUserById,
   getAllUsers,
+  hasRealLiveDebitOrTradeActivity,
+  mergeCloudUserAccountIntoLocal,
   readKycFileForUser,
   restoreOrMergeCloudTraders,
   saveKycDocumentsForUser,
@@ -68,6 +70,7 @@ import {
 } from './src/server/authStore.ts';
 import {
   toWalletRequestBackupInputs,
+  type CloudRestoredUserAccount,
   type CloudRestoredWalletRequest,
 } from './src/shared/firestorePayload.ts';
 import {
@@ -99,6 +102,7 @@ import {
 } from './src/server/diskStorage.ts';
 import {
   buildCookieHeader,
+  isAllowedCorsOrigin,
   isHttpsRequest,
   isSameOriginMutation,
   parseCookies,
@@ -138,6 +142,7 @@ import {
   mergeCloudBonusCodes,
   mergeCloudNotifications,
   readPaymentScannerFile,
+  reconcileMissingApprovedDepositBalances,
   resolvePaymentMethod,
   restoreOrMergeCloudWalletRequests,
   reviewDepositRequest,
@@ -603,7 +608,9 @@ async function settleExpiredTradesForAccount(
   const demoChanged = await settleExpiredTradesForLedger(target.demo, 'DEMO', clientPrices);
   const liveChanged = await settleExpiredTradesForLedger(target.live, 'LIVE', clientPrices, userId);
   if (demoChanged || liveChanged) {
-    touchUserLedger(target);
+    if (liveChanged || target.live.balance > 0 || hasRealLiveDebitOrTradeActivity(target)) {
+      touchUserLedger(target);
+    }
     persist();
     return true;
   }
@@ -819,12 +826,20 @@ function getActiveAccountContext(req: express.Request): {
 
 let cloudHydrationPromise: Promise<void> | null = null;
 let cloudHydratedOnce = false;
+let cloudAdminHydratedOnce = false;
 let lastCloudHydrationAt = 0;
+let lastCloudAdminHydrationAt = 0;
 const kycRegistryCheckTimestamps = new Map<string, number>();
 
 async function hydratePlatformFromCloud(force = false): Promise<void> {
   const now = Date.now();
-  if (!force && cloudHydratedOnce && now - lastCloudHydrationAt < 60_000) {
+  const publicFresh = !force && cloudHydratedOnce && now - lastCloudHydrationAt < 60_000;
+  const adminFresh =
+    !force &&
+    (cloudAdminHydratedOnce
+      ? now - lastCloudAdminHydrationAt < 60_000
+      : now - lastCloudAdminHydrationAt < 5_000);
+  if (publicFresh && adminFresh) {
     return;
   }
   if (cloudHydrationPromise) {
@@ -843,13 +858,15 @@ async function hydratePlatformFromCloud(force = false): Promise<void> {
         cloudAdminUsers,
         cloudWalletRequests,
       ] = await Promise.all([
-        fetchCloudPaymentMethodsRest().catch(() => null),
-        fetchCloudPlatformSettingsRest().catch(() => null),
-        fetchCloudNotificationsRest().catch(() => null),
-        fetchCloudBonusCodesRest().catch(() => null),
-        hydrateAffiliateProgramSettingsFromCloud().catch(() => ({ hydrated: false })),
-        fetchCloudAdminUsersWithMetadataRest().catch(() => null),
-        fetchCloudWalletRequestsWithMetadataRest().catch(() => null),
+        publicFresh ? Promise.resolve(null) : fetchCloudPaymentMethodsRest().catch(() => null),
+        publicFresh ? Promise.resolve(null) : fetchCloudPlatformSettingsRest().catch(() => null),
+        publicFresh ? Promise.resolve(null) : fetchCloudNotificationsRest().catch(() => null),
+        publicFresh ? Promise.resolve(null) : fetchCloudBonusCodesRest().catch(() => null),
+        publicFresh
+          ? Promise.resolve({ hydrated: false })
+          : hydrateAffiliateProgramSettingsFromCloud().catch(() => ({ hydrated: false })),
+        adminFresh ? Promise.resolve(null) : fetchCloudAdminUsersWithMetadataRest().catch(() => null),
+        adminFresh ? Promise.resolve(null) : fetchCloudWalletRequestsWithMetadataRest().catch(() => null),
       ]);
       if (cloudMethods !== null) {
         applyCloudPaymentMethods(cloudMethods);
@@ -870,15 +887,25 @@ async function hydratePlatformFromCloud(force = false): Promise<void> {
       if (affiliateHydrate.hydrated) {
         cloudHydratedOnce = true;
       }
-      if (cloudAdminUsers && cloudAdminUsers.length > 0) {
-        restoreOrMergeCloudTraders(cloudAdminUsers);
-        cloudHydratedOnce = true;
+      if (cloudAdminUsers !== null) {
+        if (cloudAdminUsers.length > 0) {
+          restoreOrMergeCloudTraders(cloudAdminUsers);
+        }
+        cloudAdminHydratedOnce = true;
       }
-      if (cloudWalletRequests && cloudWalletRequests.length > 0) {
-        restoreOrMergeCloudWalletRequests(cloudWalletRequests, store, () => saveState(store));
-        cloudHydratedOnce = true;
+      if (cloudWalletRequests !== null) {
+        if (cloudWalletRequests.length > 0) {
+          restoreOrMergeCloudWalletRequests(cloudWalletRequests, store, () => saveState(store));
+        }
+        cloudAdminHydratedOnce = true;
       }
-      lastCloudHydrationAt = Date.now();
+      reconcileMissingApprovedDepositBalances(store, () => saveState(store));
+      if (!publicFresh) {
+        lastCloudHydrationAt = Date.now();
+      }
+      if (!adminFresh) {
+        lastCloudAdminHydrationAt = Date.now();
+      }
     } catch {
       // Non-fatal: continue with disk defaults if Firestore REST is unreachable
     } finally {
@@ -917,7 +944,7 @@ async function startServer() {
       const reqOrigin = typeof req.headers.origin === 'string'
         ? req.headers.origin.trim().replace(/\/+$/, '')
         : '';
-      if (reqOrigin && CORS_ALLOWED_ORIGINS.includes(reqOrigin)) {
+      if (reqOrigin && isAllowedCorsOrigin(reqOrigin, CORS_ALLOWED_ORIGINS)) {
         res.setHeader('Access-Control-Allow-Origin', reqOrigin);
         res.setHeader('Vary', 'Origin');
         res.setHeader('Access-Control-Allow-Credentials', 'true');
@@ -957,6 +984,7 @@ async function startServer() {
     initializeRealForexEngine().catch(() => {}),
     pollExternalOtcFeed(applyExternalOtcTicks).catch(() => {}),
   ]);
+  reconcileMissingApprovedDepositBalances(store, () => saveState(store));
   setInterval(() => {
     stepSimulatedMarkets(getAllPlatformLiveActiveTrades);
   }, 240);
@@ -1075,6 +1103,7 @@ async function startServer() {
       res.status(400).json({ error: validation.error });
       return;
     }
+    await hydratePlatformFromCloud();
     const user = findUserByEmail(email);
     if (!user || !verifyPassword(password, user.passwordHash)) {
       res.status(401).json({ error: 'Invalid email or password.' });
@@ -1192,7 +1221,7 @@ async function startServer() {
         return;
       }
 
-      const existedLocallyBefore = Boolean(findUserByEmail(verifiedUser.email));
+      await hydratePlatformFromCloud();
       const user = findOrCreateGoogleUser({
         email: verifiedUser.email,
         fullName: verifiedUser.displayName,
@@ -1224,19 +1253,7 @@ async function startServer() {
           idToken.trim()
         ).catch(() => null);
         if (cloudUserAccount) {
-          const localUpdatedAt = user.account.ledgerUpdatedAt ?? 0;
-          const localFreshZeroLive =
-            user.account.live.balance === 0 &&
-            user.account.live.closedTrades.length === 0 &&
-            user.account.live.transactions.length === 0 &&
-            cloudUserAccount.liveBalance > 0;
-          if (!existedLocallyBefore || cloudUserAccount.ledgerUpdatedAt > localUpdatedAt || localFreshZeroLive) {
-            user.account.live.balance = Math.round(cloudUserAccount.liveBalance * 100) / 100;
-            user.account.demo.balance = Math.round(cloudUserAccount.demoBalance * 100) / 100;
-            user.account.activeMode = cloudUserAccount.activeMode;
-            user.account.ledgerUpdatedAt = Math.max(localUpdatedAt, cloudUserAccount.ledgerUpdatedAt);
-            saveUsersToDisk();
-          }
+          mergeCloudUserAccountIntoLocal(user, cloudUserAccount);
         }
       }
 
@@ -1244,6 +1261,7 @@ async function startServer() {
         settleExpiredTradesForAccount(user.account, () => saveUsersToDisk(), undefined, user.id),
         syncUserKycFromCloudIfNeeded(user, true),
       ]);
+      reconcileMissingApprovedDepositBalances(store, () => saveState(store));
       const token = createSessionToken(user.id);
       const rememberToken = rememberMe !== false ? createRememberToken(user.id) : undefined;
       setUserAuthCookies(req, res, token, rememberToken);
@@ -1397,7 +1415,9 @@ async function startServer() {
       return;
     }
     ctx.account.activeMode = mode;
-    touchUserLedger(ctx.account);
+    if (ctx.account.live.balance > 0 || hasRealLiveDebitOrTradeActivity(ctx.account)) {
+      touchUserLedger(ctx.account);
+    }
     ctx.persist();
     await settleExpiredTradesForAccount(ctx.account, ctx.persist, undefined, ctx.user?.id);
     res.json({
@@ -1430,7 +1450,9 @@ async function startServer() {
       note: 'Virtual demo balance replenished to $10,000.00',
     };
     ctx.account.demo.transactions = [tx, ...ctx.account.demo.transactions].slice(0, 200);
-    touchUserLedger(ctx.account);
+    if (ctx.account.live.balance > 0 || hasRealLiveDebitOrTradeActivity(ctx.account)) {
+      touchUserLedger(ctx.account);
+    }
     ctx.persist();
     res.json({
       refilled: refillAmount,
@@ -1639,7 +1661,13 @@ async function startServer() {
 
     ctx.ledger.balance = Math.round((ctx.ledger.balance - parsedAmount) * 100) / 100;
     ctx.ledger.activeTrades = [trade, ...ctx.ledger.activeTrades];
-    touchUserLedger(ctx.account);
+    if (
+      ctx.account.activeMode === 'LIVE' ||
+      ctx.account.live.balance > 0 ||
+      hasRealLiveDebitOrTradeActivity(ctx.account)
+    ) {
+      touchUserLedger(ctx.account);
+    }
     ctx.persist();
 
     const payout = calculatePayout(parsedAmount, payoutPercent);
@@ -2510,6 +2538,7 @@ async function startServer() {
       payouts?: unknown;
       otcControls?: unknown;
       traders?: unknown;
+      userAccounts?: unknown;
       walletRequests?: unknown;
       notifications?: unknown;
       bonusCodes?: unknown;
@@ -2541,6 +2570,15 @@ async function startServer() {
     if (Array.isArray(body.traders) && body.traders.length > 0) {
       tradersRestored = restoreOrMergeCloudTraders(body.traders as CloudTraderImportItem[]);
     }
+    if (Array.isArray(body.userAccounts) && body.userAccounts.length > 0) {
+      for (const ua of body.userAccounts as CloudRestoredUserAccount[]) {
+        if (!ua || typeof ua.email !== 'string') continue;
+        const matched = findUserByEmail(ua.email);
+        if (matched) {
+          mergeCloudUserAccountIntoLocal(matched, ua);
+        }
+      }
+    }
     if (Array.isArray(body.walletRequests) && body.walletRequests.length > 0) {
       walletRequestsRestored = restoreOrMergeCloudWalletRequests(
         body.walletRequests as CloudRestoredWalletRequest[],
@@ -2548,6 +2586,7 @@ async function startServer() {
         () => saveState(store)
       );
     }
+    reconcileMissingApprovedDepositBalances(store, () => saveState(store));
     if (Array.isArray(body.notifications) && body.notifications.length > 0) {
       mergeCloudNotifications(
         body.notifications as import('./src/shared/trading.ts').AdminBroadcastNotification[]
@@ -2720,7 +2759,9 @@ async function startServer() {
       return;
     }
     const targetUser =
-      result.request.userId !== 'guest' ? findUserById(result.request.userId) : undefined;
+      result.request.userId !== 'guest'
+        ? findUserById(result.request.userId) ?? findUserByEmail(result.request.userEmail)
+        : undefined;
     const liveBalance = targetUser ? targetUser.account.live.balance : store.live.balance;
     const methodLabel =
       resolvePaymentMethod(result.request.methodId, result.request.network)?.label ??
@@ -2729,7 +2770,7 @@ async function startServer() {
       Math.round((result.request.amount + (result.request.bonusAmount ?? 0)) * 100) / 100;
     if (result.request.userId !== 'guest') {
       recordReferredTraderDeposit({
-        traderUserId: result.request.userId,
+        traderUserId: targetUser?.id ?? result.request.userId,
         amount: result.request.amount,
       });
     }
@@ -2741,10 +2782,9 @@ async function startServer() {
       txHash: result.request.txHash,
       liveBalance,
     });
-    const exportTrader =
-      result.request.userId !== 'guest'
-        ? getAdminCloudExportTraderById(result.request.userId)
-        : null;
+    const exportTrader = targetUser
+      ? getAdminCloudExportTraderById(targetUser.id)
+      : null;
     const exportWalletRequest = toWalletRequestBackupInputs({
       deposits: [result.request],
       withdrawals: [],
@@ -2774,10 +2814,13 @@ async function startServer() {
       res.status(result.status).json({ error: result.error });
       return;
     }
-    const exportTrader =
+    const targetRejectDepUser =
       result.request.userId !== 'guest'
-        ? getAdminCloudExportTraderById(result.request.userId)
-        : null;
+        ? findUserById(result.request.userId) ?? findUserByEmail(result.request.userEmail)
+        : undefined;
+    const exportTrader = targetRejectDepUser
+      ? getAdminCloudExportTraderById(targetRejectDepUser.id)
+      : null;
     const exportWalletRequest = toWalletRequestBackupInputs({
       deposits: [result.request],
       withdrawals: [],
@@ -2813,10 +2856,13 @@ async function startServer() {
       methodLabel,
       destinationAddress: result.request.destinationAddress,
     });
-    const exportTrader =
+    const targetApproveWdUser =
       result.request.userId !== 'guest'
-        ? getAdminCloudExportTraderById(result.request.userId)
-        : null;
+        ? findUserById(result.request.userId) ?? findUserByEmail(result.request.userEmail)
+        : undefined;
+    const exportTrader = targetApproveWdUser
+      ? getAdminCloudExportTraderById(targetApproveWdUser.id)
+      : null;
     const exportWalletRequest = toWalletRequestBackupInputs({
       deposits: [],
       withdrawals: [result.request],
@@ -2845,10 +2891,13 @@ async function startServer() {
       res.status(result.status).json({ error: result.error });
       return;
     }
-    const exportTrader =
+    const targetRejectWdUser =
       result.request.userId !== 'guest'
-        ? getAdminCloudExportTraderById(result.request.userId)
-        : null;
+        ? findUserById(result.request.userId) ?? findUserByEmail(result.request.userEmail)
+        : undefined;
+    const exportTrader = targetRejectWdUser
+      ? getAdminCloudExportTraderById(targetRejectWdUser.id)
+      : null;
     const exportWalletRequest = toWalletRequestBackupInputs({
       deposits: [],
       withdrawals: [result.request],

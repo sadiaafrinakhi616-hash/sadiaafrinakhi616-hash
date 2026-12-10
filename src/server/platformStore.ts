@@ -36,7 +36,11 @@ import {
   type PaymentMethodConfig,
   type PaymentMethodKind,
 } from '../shared/trading.ts';
-import { parseBase64DataUrl, type AdminTraderSummary } from '../shared/auth.ts';
+import {
+  canonicalizeEmail,
+  parseBase64DataUrl,
+  type AdminTraderSummary,
+} from '../shared/auth.ts';
 import {
   mergePaymentMethodsWithCloud,
   toWalletRequestBackupInputs,
@@ -45,8 +49,10 @@ import {
   type CloudRestoredWalletRequest,
 } from '../shared/firestorePayload.ts';
 import {
+  findUserByEmail,
   findUserById,
   getAllUsers,
+  hasRealLiveDebitOrTradeActivity,
   hashPassword,
   saveUsersToDisk,
   signTokenPayload,
@@ -1045,13 +1051,22 @@ export function createWithdrawalRequest(params: {
   return req;
 }
 
-export function getRequestsForUser(userId: string): {
+export function getRequestsForUser(
+  userId: string,
+  fallbackEmail?: string
+): {
   deposits: CryptoDepositRequest[];
   withdrawals: CryptoWithdrawalRequest[];
 } {
+  const user = userId !== 'guest' ? findUserById(userId) : undefined;
+  const resolvedEmail = user?.email ?? fallbackEmail;
+  const userCanonicalEmail = resolvedEmail ? canonicalizeEmail(resolvedEmail) : null;
+  const matchesUser = (req: { userId: string; userEmail: string }) =>
+    req.userId === userId ||
+    (userCanonicalEmail !== null && canonicalizeEmail(req.userEmail) === userCanonicalEmail);
   return {
-    deposits: platformCache.depositRequests.filter((d) => d.userId === userId),
-    withdrawals: platformCache.withdrawalRequests.filter((w) => w.userId === userId),
+    deposits: platformCache.depositRequests.filter(matchesUser),
+    withdrawals: platformCache.withdrawalRequests.filter(matchesUser),
   };
 }
 
@@ -1078,13 +1093,14 @@ function resolveRequestMethodLabel(req: { methodId?: string; network: string }):
 
 function resolveTargetAccount(
   userId: string,
+  userEmail: string | undefined,
   guestAccount: UserAccountData,
   persistGuest: () => void
 ): { account: UserAccountData; persist: () => void } | null {
   if (userId === 'guest') {
     return { account: guestAccount, persist: persistGuest };
   }
-  const user = findUserById(userId);
+  const user = findUserById(userId) ?? (userEmail ? findUserByEmail(userEmail) : undefined);
   if (!user) return null;
   return { account: user.account, persist: () => saveUsersToDisk() };
 }
@@ -1106,7 +1122,7 @@ export function reviewDepositRequest(params: {
     return { ok: false, status: 409, error: `Deposit request was already ${req.status.toLowerCase()}.` };
   }
 
-  const target = resolveTargetAccount(req.userId, params.guestAccount, params.persistGuest);
+  const target = resolveTargetAccount(req.userId, req.userEmail, params.guestAccount, params.persistGuest);
   if (!target) {
     return { ok: false, status: 404, error: 'User account for this deposit was not found.' };
   }
@@ -1187,7 +1203,7 @@ export function reviewWithdrawalRequest(params: {
     return { ok: false, status: 409, error: `Withdrawal request was already ${req.status.toLowerCase()}.` };
   }
 
-  const target = resolveTargetAccount(req.userId, params.guestAccount, params.persistGuest);
+  const target = resolveTargetAccount(req.userId, req.userEmail, params.guestAccount, params.persistGuest);
   if (!target) {
     return { ok: false, status: 404, error: 'User account for this withdrawal was not found.' };
   }
@@ -1706,18 +1722,40 @@ export function getAdminCloudExportTraderById(userId: string): AdminUserBackupIn
     demoBalance: round2(u.account.demo.balance),
     liveBalance: round2(u.account.live.balance),
     activeMode: u.account.activeMode,
-    ledgerUpdatedAt: u.account.ledgerUpdatedAt ?? u.createdAt,
+    ledgerUpdatedAt: u.account.ledgerUpdatedAt ?? 0,
     depositedMethodIds: getDepositedMethodIds(
       platformCache.paymentMethods,
       getRequestsForUser(u.id).deposits,
       u.account.live.transactions
     ),
+    hasLiveDebitActivity: hasRealLiveDebitOrTradeActivity(u.account),
   };
 }
 
 export function getAdminCloudExportTraders(): AdminUserBackupInput[] {
   const round2 = (n: number) => Math.round(n * 100) / 100;
-  return [...getAllUsers()]
+  const byCanonicalEmail = new Map<string, StoredUser>();
+  for (const u of getAllUsers()) {
+    const key = canonicalizeEmail(u.email);
+    const prev = byCanonicalEmail.get(key);
+    if (!prev) {
+      byCanonicalEmail.set(key, u);
+      continue;
+    }
+    const uScore =
+      (u.account.live.balance > 0 ? 10 : 0) +
+      (u.kycStatus === 'VERIFIED' ? 4 : 0) +
+      (u.account.live.transactions.length > 0 ? 2 : 0);
+    const prevScore =
+      (prev.account.live.balance > 0 ? 10 : 0) +
+      (prev.kycStatus === 'VERIFIED' ? 4 : 0) +
+      (prev.account.live.transactions.length > 0 ? 2 : 0);
+    if (uScore > prevScore || (uScore === prevScore && u.createdAt < prev.createdAt)) {
+      byCanonicalEmail.set(key, u);
+    }
+  }
+
+  return Array.from(byCanonicalEmail.values())
     .sort((a, b) => b.createdAt - a.createdAt)
     .map((u) => ({
       id: u.id,
@@ -1733,12 +1771,13 @@ export function getAdminCloudExportTraders(): AdminUserBackupInput[] {
       demoBalance: round2(u.account.demo.balance),
       liveBalance: round2(u.account.live.balance),
       activeMode: u.account.activeMode,
-      ledgerUpdatedAt: u.account.ledgerUpdatedAt ?? u.createdAt,
+      ledgerUpdatedAt: u.account.ledgerUpdatedAt ?? 0,
       depositedMethodIds: getDepositedMethodIds(
         platformCache.paymentMethods,
         getRequestsForUser(u.id).deposits,
         u.account.live.transactions
       ),
+      hasLiveDebitActivity: hasRealLiveDebitOrTradeActivity(u.account),
     }));
 }
 
@@ -1846,16 +1885,19 @@ export function restoreOrMergeCloudWalletRequests(
 
   // Ensure every user has matching COMPLETED deposit transactions & status alignment
   // without double-crediting live.balance (which is restored authoritatively via AdminTraderBackup).
-  const resolveTarget = (userId: string): { account: UserAccountData; isGuest: boolean } | null => {
+  const resolveTarget = (
+    userId: string,
+    userEmail?: string
+  ): { account: UserAccountData; isGuest: boolean } | null => {
     if (userId === 'guest') {
       return guestAccount ? { account: guestAccount, isGuest: true } : null;
     }
-    const u = findUserById(userId);
+    const u = findUserById(userId) ?? (userEmail ? findUserByEmail(userEmail) : undefined);
     return u ? { account: u.account, isGuest: false } : null;
   };
 
   for (const dep of platformCache.depositRequests) {
-    const target = resolveTarget(dep.userId);
+    const target = resolveTarget(dep.userId, dep.userEmail);
     if (!target) continue;
     const netLabel = resolveRequestMethodLabel(dep);
     const existingTx = target.account.live.transactions.find(
@@ -1900,7 +1942,7 @@ export function restoreOrMergeCloudWalletRequests(
   }
 
   for (const wd of platformCache.withdrawalRequests) {
-    const target = resolveTarget(wd.userId);
+    const target = resolveTarget(wd.userId, wd.userEmail);
     if (!target) continue;
     const existingTx = target.account.live.transactions.find((t) => t.requestId === wd.id);
     if (existingTx && existingTx.status === 'PENDING' && wd.status !== 'PENDING') {
@@ -1921,5 +1963,92 @@ export function restoreOrMergeCloudWalletRequests(
     persistGuest();
   }
 
+  reconcileMissingApprovedDepositBalances(guestAccount, persistGuest);
+
   return { added, updated, hydratedTransactions };
+}
+
+/**
+ * Recovers missing live balances for users whose live wallet reads $0 despite having
+ * APPROVED deposits (and zero live trades/withdrawals that could explain spending it).
+ */
+export function reconcileMissingApprovedDepositBalances(
+  guestAccount?: UserAccountData,
+  persistGuest?: () => void
+): number {
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  let repaired = 0;
+
+  const reconcileAccount = (
+    account: UserAccountData,
+    matchingDeposits: CryptoDepositRequest[],
+    matchingWithdrawals: CryptoWithdrawalRequest[]
+  ): boolean => {
+    if (account.live.balance > 0) return false;
+    if (hasRealLiveDebitOrTradeActivity(account)) return false;
+    const hasNonRejectedWithdrawals = matchingWithdrawals.some((w) => w.status !== 'REJECTED');
+    if (hasNonRejectedWithdrawals) return false;
+
+    const approvedDeps = matchingDeposits.filter((d) => d.status === 'APPROVED');
+    let recoveredTotal = 0;
+    let latestTs = 0;
+
+    if (approvedDeps.length > 0) {
+      for (const dep of approvedDeps) {
+        const bonusAmt =
+          typeof dep.bonusAmount === 'number' && Number.isFinite(dep.bonusAmount) && dep.bonusAmount > 0
+            ? dep.bonusAmount
+            : 0;
+        recoveredTotal += dep.amount + bonusAmt;
+        const depTs = dep.reviewedAt ?? dep.createdAt ?? 0;
+        if (depTs > latestTs) latestTs = depTs;
+      }
+    } else {
+      for (const tx of account.live.transactions) {
+        if (
+          tx.type === 'DEPOSIT' &&
+          tx.status === 'COMPLETED' &&
+          tx.amount > 0 &&
+          !tx.note.toLowerCase().includes('refund')
+        ) {
+          recoveredTotal += tx.amount;
+          if (tx.timestamp > latestTs) latestTs = tx.timestamp;
+        }
+      }
+    }
+
+    recoveredTotal = round2(recoveredTotal);
+    if (recoveredTotal <= 0) return false;
+
+    account.live.balance = recoveredTotal;
+    for (const tx of account.live.transactions) {
+      if (tx.type === 'DEPOSIT' && tx.status === 'COMPLETED' && tx.balanceAfter === 0) {
+        tx.balanceAfter = recoveredTotal;
+      }
+    }
+    account.ledgerUpdatedAt = Math.max(account.ledgerUpdatedAt ?? 0, latestTs || Date.now());
+    return true;
+  };
+
+  let usersDirty = false;
+  for (const user of getAllUsers()) {
+    const reqs = getRequestsForUser(user.id);
+    if (reconcileAccount(user.account, reqs.deposits, reqs.withdrawals)) {
+      usersDirty = true;
+      repaired += 1;
+    }
+  }
+  if (usersDirty) {
+    saveUsersToDisk();
+  }
+
+  if (guestAccount) {
+    const guestReqs = getRequestsForUser('guest');
+    if (reconcileAccount(guestAccount, guestReqs.deposits, guestReqs.withdrawals)) {
+      persistGuest?.();
+      repaired += 1;
+    }
+  }
+
+  return repaired;
 }

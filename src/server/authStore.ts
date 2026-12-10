@@ -193,11 +193,24 @@ export function touchUserLedger(account: UserAccountData, ts = Date.now()): void
   account.ledgerUpdatedAt = ts;
 }
 
+export function hasRealLiveDebitOrTradeActivity(account: UserAccountData): boolean {
+  if (account.live.activeTrades.length > 0 || account.live.closedTrades.length > 0) {
+    return true;
+  }
+  return account.live.transactions.some(
+    (tx) =>
+      tx.type === 'TRADE_LOSS' ||
+      tx.type === 'TRADE_WIN' ||
+      tx.type === 'TRADE_TIE' ||
+      tx.type === 'WITHDRAWAL'
+  );
+}
+
 function createDefaultAccountData(): UserAccountData {
   const now = Date.now();
   return {
     activeMode: 'DEMO',
-    ledgerUpdatedAt: now,
+    ledgerUpdatedAt: 0,
     demo: {
       balance: 10000,
       activeTrades: [],
@@ -640,7 +653,7 @@ export function restoreOrMergeCloudTraders(
       if (isValidAccountMode(cu.activeMode)) {
         account.activeMode = cu.activeMode;
       }
-      account.ledgerUpdatedAt = cloudLedgerAt > 0 ? cloudLedgerAt : Date.now();
+      account.ledgerUpdatedAt = cloudLedgerAt > 0 ? cloudLedgerAt : 0;
 
       usersCache.push({
         id: cu.id,
@@ -685,11 +698,8 @@ export function restoreOrMergeCloudTraders(
     }
 
     const localLedgerAt = existing.account.ledgerUpdatedAt ?? 0;
-    const localLiveEmpty =
-      existing.account.live.balance === 0 &&
-      existing.account.live.transactions.length === 0 &&
-      existing.account.live.closedTrades.length === 0 &&
-      existing.account.live.activeTrades.length === 0;
+    const localHasLiveDebit = hasRealLiveDebitOrTradeActivity(existing.account);
+    const localZeroUntouchedLive = existing.account.live.balance === 0 && !localHasLiveDebit;
     const cloudLiveValid =
       typeof cu.liveBalance === 'number' && Number.isFinite(cu.liveBalance) && cu.liveBalance >= 0
         ? round2(cu.liveBalance)
@@ -700,7 +710,13 @@ export function restoreOrMergeCloudTraders(
         : null;
 
     if (cloudLedgerAt > localLedgerAt) {
-      if (cloudLiveValid !== null && existing.account.live.balance !== cloudLiveValid) {
+      const wouldDropNonZeroToZero =
+        existing.account.live.balance > 0 && cloudLiveValid === 0 && !localHasLiveDebit;
+      if (
+        cloudLiveValid !== null &&
+        existing.account.live.balance !== cloudLiveValid &&
+        !wouldDropNonZeroToZero
+      ) {
         existing.account.live.balance = cloudLiveValid;
         userModified = true;
       }
@@ -712,11 +728,11 @@ export function restoreOrMergeCloudTraders(
         existing.account.activeMode = cu.activeMode;
         userModified = true;
       }
-      if (existing.account.ledgerUpdatedAt !== cloudLedgerAt) {
+      if (existing.account.ledgerUpdatedAt !== cloudLedgerAt && !wouldDropNonZeroToZero) {
         existing.account.ledgerUpdatedAt = cloudLedgerAt;
         userModified = true;
       }
-    } else if (localLiveEmpty && cloudLiveValid !== null && cloudLiveValid > 0) {
+    } else if (localZeroUntouchedLive && cloudLiveValid !== null && cloudLiveValid > 0) {
       existing.account.live.balance = cloudLiveValid;
       if (
         cloudDemoValid !== null &&
@@ -728,7 +744,7 @@ export function restoreOrMergeCloudTraders(
       if (isValidAccountMode(cu.activeMode) && existing.account.activeMode !== cu.activeMode) {
         existing.account.activeMode = cu.activeMode;
       }
-      existing.account.ledgerUpdatedAt = Math.max(localLedgerAt, cloudLedgerAt || Date.now());
+      existing.account.ledgerUpdatedAt = Math.max(localLedgerAt, cloudLedgerAt);
       userModified = true;
     }
 
@@ -741,4 +757,80 @@ export function restoreOrMergeCloudTraders(
     saveUsersToDisk();
   }
   return { added, updated };
+}
+
+export function mergeCloudUserAccountIntoLocal(
+  user: StoredUser,
+  cloudAccount: {
+    demoBalance: number;
+    liveBalance: number;
+    activeMode: AccountMode;
+    ledgerUpdatedAt: number;
+  },
+  options: { save?: boolean } = { save: true }
+): boolean {
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  const localUpdatedAt = user.account.ledgerUpdatedAt ?? 0;
+  const cloudUpdatedAt =
+    typeof cloudAccount.ledgerUpdatedAt === 'number' &&
+    Number.isFinite(cloudAccount.ledgerUpdatedAt) &&
+    cloudAccount.ledgerUpdatedAt >= 0
+      ? cloudAccount.ledgerUpdatedAt
+      : 0;
+  const cloudLive =
+    typeof cloudAccount.liveBalance === 'number' &&
+    Number.isFinite(cloudAccount.liveBalance) &&
+    cloudAccount.liveBalance >= 0
+      ? round2(cloudAccount.liveBalance)
+      : 0;
+  const cloudDemo =
+    typeof cloudAccount.demoBalance === 'number' &&
+    Number.isFinite(cloudAccount.demoBalance) &&
+    cloudAccount.demoBalance >= 0
+      ? round2(cloudAccount.demoBalance)
+      : 10000;
+
+  const localHasLiveDebit = hasRealLiveDebitOrTradeActivity(user.account);
+  const localZeroUntouched = user.account.live.balance === 0 && !localHasLiveDebit;
+  let changed = false;
+
+  // Never allow a $0 cloud userAccount record to overwrite an existing non-zero live balance.
+  if (localZeroUntouched && cloudLive > 0) {
+    user.account.live.balance = cloudLive;
+    changed = true;
+  } else if (
+    cloudLive > 0 &&
+    cloudUpdatedAt > localUpdatedAt &&
+    user.account.live.balance !== cloudLive
+  ) {
+    user.account.live.balance = cloudLive;
+    changed = true;
+  }
+
+  if (cloudUpdatedAt > localUpdatedAt) {
+    if (
+      user.account.demo.balance !== cloudDemo &&
+      user.account.demo.closedTrades.length === 0 &&
+      user.account.demo.activeTrades.length === 0
+    ) {
+      user.account.demo.balance = cloudDemo;
+      changed = true;
+    }
+    if (isValidAccountMode(cloudAccount.activeMode) && user.account.activeMode !== cloudAccount.activeMode) {
+      user.account.activeMode = cloudAccount.activeMode;
+      changed = true;
+    }
+    const nextTs = Math.max(localUpdatedAt, cloudUpdatedAt);
+    if (user.account.ledgerUpdatedAt !== nextTs) {
+      user.account.ledgerUpdatedAt = nextTs;
+      changed = true;
+    }
+  } else if (changed && cloudUpdatedAt > localUpdatedAt) {
+    user.account.ledgerUpdatedAt = cloudUpdatedAt;
+  }
+
+  if (changed && options.save !== false) {
+    saveUsersToDisk();
+  }
+  return changed;
 }

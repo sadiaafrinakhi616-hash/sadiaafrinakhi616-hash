@@ -254,7 +254,7 @@
     "kycFiles": null,
     "account": {
       "activeMode": "DEMO",
-      "ledgerUpdatedAt": 1796408667447,
+      "ledgerUpdatedAt": 1796485677641,
       "demo": {
         "balance": 10000,
         "activeTrades": [],
@@ -273,7 +273,7 @@
         ]
       },
       "live": {
-        "balance": 0,
+        "balance": 150,
         "activeTrades": [],
         "closedTrades": [],
         "transactions": [
@@ -281,7 +281,7 @@
             "id": "tx-4b2ec3b8-4bb3-48b7-8273-cecdba710a6c",
             "type": "DEPOSIT",
             "amount": 150,
-            "balanceAfter": 0,
+            "balanceAfter": 150,
             "methodOrAsset": "Binance Pay",
             "status": "COMPLETED",
             "timestamp": 1796408680187,
@@ -370,8 +370,8 @@
     },
     "kycFiles": null,
     "account": {
-      "activeMode": "DEMO",
-      "ledgerUpdatedAt": 1796806364436,
+      "activeMode": "LIVE",
+      "ledgerUpdatedAt": 1796806367511,
       "demo": {
         "balance": 10001.84,
         "activeTrades": [],
@@ -445,7 +445,7 @@
         ]
       },
       "live": {
-        "balance": 0,
+        "balance": 10000,
         "activeTrades": [],
         "closedTrades": [],
         "transactions": [
@@ -453,7 +453,7 @@
             "id": "tx-67935ef4-1b44-452a-9ea1-5a748d50dae4",
             "type": "DEPOSIT",
             "amount": 10000,
-            "balanceAfter": 0,
+            "balanceAfter": 10000,
             "methodOrAsset": "USDT (TRC-20)",
             "status": "COMPLETED",
             "timestamp": 1796557118215,
@@ -461,6 +461,154 @@
             "txHash": "469465517133479936",
             "network": "TRC20",
             "requestId": "dep-2cc279f5-843b-48d3-a2ed-7ced21286458"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "usr-9d3af76f-a0e0-4898-8b07-56b58baa9f1e",
+    "fullName": "Sadia Afrin",
+    "email": "sadiaafrinakhi616@gmail.com",
+    "passwordHash": "00cc03b2b43716aced8c0b945aa26932:7b058cf5f29695d814b2f180eed8550e5c63470a66934246c8a38e731b6a0c2a251dcbbe0b32d7ae2b10f353c5bcd9be63443194f379dbd565a2c6af393119ac",
+    "country": "United States",
+    "phone": "",
+    "dateOfBirth": "",
+    "createdAt": 1796890528870,
+    "kycStatus": "UNVERIFIED",
+    "kycSubmission": null,
+    "kycFiles": null,
+    "account": {
+      "activeMode": "DEMO",
+      "ledgerUpdatedAt": 1796890528870,
+      "demo": {
+        "balance": 10000,
+        "activeTrades": [],
+        "closedTrades": [],
+        "transactions": [
+          {
+            "id": "tx-420c727c-ba91-4739-92a8-7a868e053504",
+            "type": "DEPOSIT",
+            "amount": 10000,
+            "balanceAfter": 10000,
+            "methodOrAsset": "Demo Practice Account",
+            "status": "COMPLETED",
+            "timestamp": 1796890528870,
+            "note": "Initial virtual demo credit"
+          }
+        ]
+      },
+      "live": {
+        "balance": 0,
+        "activeTrades": [],
+        "closedTrades": [],
+        "transactions": []
+      }
+    }
+  },
+  {
+    "id": "usr-a52b9c55-699b-4ab7-b611-310a66dedc7c",
+    "fullName": "Verify Otp Trader",
+    "email": "verify.otp@gmail.com",
+    "passwordHash": "0ee4dfb794f6433990a504632ddf859d:a5c4e5723c07b73b63a2327be179ef5b3db40ccb03ed399de5d8fe1beb4d1bc073b6b25614cc8378ca2fdbb5411bd4e6aceb768a0f3a9f9e8b2a0e75e0b4bfa0",
+    "country": "Bangladesh",
+    "phone": "",
+    "dateOfBirth": "",
+    "createdAt": 1796891663293,
+    "kycStatus": "UNVERIFIED",
+    "kycSubmission": null,
+    "kycFiles": null,
+    "account": {
+      "activeMode": "LIVE",
+      "ledgerUpdatedAt": 1796891663395,
+      "demo": {
+        "balance": 10000,
+        "activeTrades": [],
+        "closedTrades": [],
+        "transactions": [
+          {
+            "id": "tx-0b8f1e03-0fe9-4c63-9466-97b828ba6c94",
+            "type": "DEPOSIT",
+            "amount": 10000,
+            "balanceAfter": 10000,
+            "methodOrAsset": "Demo Practice Account",
+            "status": "COMPLETED",
+            "timestamp": 1796891663293,
+            "note": "Initial virtual demo credit"
+          }
+        ]
+      },
+      "live": {
+        "balance": 500,
+        "activeTrades": [],
+        "closedTrades": [],
+        "transactions": [
+          {
+            "id": "tx-verify-500",
+            "type": "DEPOSIT",
+            "amount": 500,
+            "balanceAfter": 500,
+            "methodOrAsset": "USDT (TRC20)",
+            "status": "COMPLETED",
+            "timestamp": 1796891653395,
+            "note": "Deposit via USDT (TRC20) approved by Admin",
+            "txHash": "0xVerify500Hash",
+            "network": "TRC20",
+            "requestId": "dep-verify-500"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "usr-f6260685-2c05-411c-b6cd-a9cc9022ae30",
+    "fullName": "Verify Otp Two",
+    "email": "verify.otp2@gmail.com",
+    "passwordHash": "7a5f4a2cc0a8203aca460567e39273f4:5e9b1da5518c789142f632b442dd5e1d943dfffd8de6833bceb43da29db2e4e58c9d0f57d0c1a007aafedee4f8110c02abb90e1bcafdca95b801f5f858ac6d01",
+    "country": "Bangladesh",
+    "phone": "",
+    "dateOfBirth": "",
+    "createdAt": 1796891760427,
+    "kycStatus": "UNVERIFIED",
+    "kycSubmission": null,
+    "kycFiles": null,
+    "account": {
+      "activeMode": "LIVE",
+      "ledgerUpdatedAt": 1796891845732,
+      "demo": {
+        "balance": 10000,
+        "activeTrades": [],
+        "closedTrades": [],
+        "transactions": [
+          {
+            "id": "tx-83cfdf90-7f14-4e4a-8a80-d1417ebe5861",
+            "type": "DEPOSIT",
+            "amount": 10000,
+            "balanceAfter": 10000,
+            "methodOrAsset": "Demo Practice Account",
+            "status": "COMPLETED",
+            "timestamp": 1796891760427,
+            "note": "Initial virtual demo credit"
+          }
+        ]
+      },
+      "live": {
+        "balance": 500,
+        "activeTrades": [],
+        "closedTrades": [],
+        "transactions": [
+          {
+            "id": "tx-verify2-500",
+            "type": "DEPOSIT",
+            "amount": 500,
+            "balanceAfter": 500,
+            "methodOrAsset": "USDT (TRC20)",
+            "status": "COMPLETED",
+            "timestamp": 1796891775732,
+            "note": "Deposit via USDT (TRC20) approved by Admin",
+            "txHash": "0xVerify2Hash500",
+            "network": "TRC20",
+            "requestId": "dep-verify2-500"
           }
         ]
       }

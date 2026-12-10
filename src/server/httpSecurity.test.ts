@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildCookieHeader,
+  isAllowedCorsOrigin,
   isHttpsRequest,
   isSameOriginMutation,
   parseCookies,
@@ -90,6 +91,26 @@ test('isSameOriginMutation validates comma-separated proxy hosts and blocks cros
         host: '127.0.0.1:3000',
         'x-requested-with': 'XMLHttpRequest',
       },
+    }),
+    true
+  );
+});
+
+test('isAllowedCorsOrigin matches exact and wildcard Netlify origins without permitting spoofed domains', () => {
+  const allowed = ['https://comforting-pie-4e67af.netlify.app', 'https://*.netlify.app'];
+  assert.equal(isAllowedCorsOrigin('https://comforting-pie-4e67af.netlify.app', allowed), true);
+  assert.equal(isAllowedCorsOrigin('https://deploy-preview-42--mysite.netlify.app', allowed), true);
+  assert.equal(isAllowedCorsOrigin('http://deploy-preview-42--mysite.netlify.app', allowed), false);
+  assert.equal(isAllowedCorsOrigin('https://evil-netlify.app', allowed), false);
+  assert.equal(isAllowedCorsOrigin('https://netlify.app', allowed), false);
+  assert.equal(
+    isSameOriginMutation({
+      method: 'POST',
+      headers: {
+        origin: 'https://my-option-site.netlify.app',
+        host: 'backend.run.app',
+      },
+      extraAllowedOrigins: allowed,
     }),
     true
   );

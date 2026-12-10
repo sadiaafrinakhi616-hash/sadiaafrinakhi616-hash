@@ -384,13 +384,22 @@ export async function syncAdminUsersToCloud(
   if (!uid || traders.length === 0) return { syncedCount: 0 };
 
   const existingById = new Map<string, Partial<CloudAdminUserBackupPayload>>();
+  const existingByEmail = new Map<string, Partial<CloudAdminUserBackupPayload>>();
   const adminUsersPath = 'adminUsers';
   try {
     const snap = await getDocs(
-      query(collection(db, adminUsersPath), where('isAdminBackup', '==', true), limit(100))
+      query(collection(db, adminUsersPath), where('isAdminBackup', '==', true), limit(250))
     );
     for (const d of snap.docs) {
-      existingById.set(d.id, d.data() as Partial<CloudAdminUserBackupPayload>);
+      const data = d.data() as Partial<CloudAdminUserBackupPayload>;
+      existingById.set(d.id, data);
+      if (typeof data.email === 'string' && data.email.includes('@')) {
+        const key = canonicalizeEmail(data.email);
+        const prev = existingByEmail.get(key);
+        if (!prev || (data.liveBalance ?? 0) > (prev.liveBalance ?? 0)) {
+          existingByEmail.set(key, data);
+        }
+      }
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, adminUsersPath);
@@ -398,10 +407,30 @@ export async function syncAdminUsersToCloud(
 
   let syncedCount = 0;
   const batch = writeBatch(db);
-  for (const trader of traders.slice(0, 100)) {
-    const payload = sanitizeAdminUserBackupForCloud(trader, uid);
-    if (!payload) continue;
-    const prev = existingById.get(payload.id);
+  for (const trader of traders.slice(0, 250)) {
+    const basePayload = sanitizeAdminUserBackupForCloud(trader, uid);
+    if (!basePayload) continue;
+    const prevById = existingById.get(basePayload.id);
+    const prevByEmail = existingByEmail.get(canonicalizeEmail(basePayload.email));
+    const prev = prevById ?? prevByEmail;
+    const targetDocId = prevById ? basePayload.id : prevByEmail?.id ?? basePayload.id;
+
+    let payload = basePayload;
+    // Never overwrite a non-zero live balance in Cloud Firestore with $0 unless the trader actually had live debits/trades
+    if (
+      prev &&
+      typeof prev.liveBalance === 'number' &&
+      prev.liveBalance > 0 &&
+      payload.liveBalance === 0 &&
+      trader.hasLiveDebitActivity !== true
+    ) {
+      payload = {
+        ...payload,
+        liveBalance: prev.liveBalance,
+        ledgerUpdatedAt: Math.max(payload.ledgerUpdatedAt ?? 0, prev.ledgerUpdatedAt ?? 0),
+      };
+    }
+
     if (
       prev &&
       prev.kycStatus === payload.kycStatus &&
@@ -417,7 +446,7 @@ export async function syncAdminUsersToCloud(
       continue;
     }
 
-    const ref = doc(db, adminUsersPath, payload.id);
+    const ref = doc(db, adminUsersPath, targetDocId);
     if (!prev) {
       batch.set(ref, {
         ...payload,
@@ -461,7 +490,7 @@ export async function loadAdminUsersFromCloud(): Promise<CloudRestoredUser[]> {
   const path = 'adminUsers';
   try {
     const snap = await getDocs(
-      query(collection(db, path), where('isAdminBackup', '==', true), limit(100))
+      query(collection(db, path), where('isAdminBackup', '==', true), limit(250))
     );
     const out: CloudRestoredUser[] = [];
     for (const d of snap.docs) {
@@ -1135,6 +1164,25 @@ export async function syncAllAffiliateAttributionsToCloud(
   return { syncedCount };
 }
 
+export async function loadUserAccountsFromCloud(): Promise<CloudRestoredUserAccount[]> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return [];
+  const path = 'userAccounts';
+  try {
+    const snap = await getDocs(
+      query(collection(db, path), where('isUserAccount', '==', true), limit(250))
+    );
+    const out: CloudRestoredUserAccount[] = [];
+    for (const d of snap.docs) {
+      const item = cloudUserAccountDocToItem(d.data() as Record<string, unknown>);
+      if (item) out.push(item);
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 export async function loadUserAccountFromCloud(
   uid?: string
 ): Promise<CloudRestoredUserAccount | null> {
@@ -1160,34 +1208,35 @@ export async function saveUserAccountToCloud(
   if (!currentUser || currentUser.uid !== input.uid || !currentUser.emailVerified) {
     return null;
   }
-  const payload = sanitizeUserAccountForCloud(input, currentUser.uid);
-  if (!payload) return null;
+  const initialPayload = sanitizeUserAccountForCloud(input, currentUser.uid);
+  if (!initialPayload) return null;
 
-  const docPath = `userAccounts/${payload.uid}`;
-  const ref = doc(db, 'userAccounts', payload.uid);
+  const docPath = `userAccounts/${initialPayload.uid}`;
+  const ref = doc(db, 'userAccounts', initialPayload.uid);
   try {
     const existingSnap = await getDoc(ref);
     if (!existingSnap.exists()) {
       await setDoc(ref, {
-        ...payload,
+        ...initialPayload,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
       return {
-        uid: payload.uid,
-        email: payload.email,
-        fullName: payload.fullName,
-        demoBalance: payload.demoBalance,
-        liveBalance: payload.liveBalance,
-        activeMode: payload.activeMode,
-        ledgerUpdatedAt: payload.ledgerUpdatedAt,
-        depositedMethodIds: payload.depositedMethodIds ?? [],
+        uid: initialPayload.uid,
+        email: initialPayload.email,
+        fullName: initialPayload.fullName,
+        demoBalance: initialPayload.demoBalance,
+        liveBalance: initialPayload.liveBalance,
+        activeMode: initialPayload.activeMode,
+        ledgerUpdatedAt: initialPayload.ledgerUpdatedAt,
+        depositedMethodIds: initialPayload.depositedMethodIds ?? [],
       };
     }
 
     const existingItem = cloudUserAccountDocToItem(
       existingSnap.data() as Record<string, unknown>
     );
+    let payload = initialPayload;
     if (existingItem && existingItem.ledgerUpdatedAt > payload.ledgerUpdatedAt) {
       // Never overwrite a newer cloud ledger snapshot with stale client/server state
       return existingItem;
@@ -1196,9 +1245,14 @@ export async function saveUserAccountToCloud(
       existingItem &&
       existingItem.liveBalance > 0 &&
       payload.liveBalance === 0 &&
-      payload.ledgerUpdatedAt === 0
+      !input.allowZeroLiveOverwrite
     ) {
-      return existingItem;
+      // Preserve existing non-zero cloud liveBalance when client has an unhydrated/demo/zero liveBalance
+      payload = {
+        ...payload,
+        liveBalance: existingItem.liveBalance,
+        ledgerUpdatedAt: Math.max(existingItem.ledgerUpdatedAt, payload.ledgerUpdatedAt),
+      };
     }
     if (
       existingItem &&

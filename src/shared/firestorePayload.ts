@@ -116,6 +116,8 @@ export interface AdminUserBackupInput {
   activeMode: AccountMode;
   ledgerUpdatedAt?: number;
   depositedMethodIds?: string[];
+  /** Client/cloud-sync guard only; never written to Firestore document fields. */
+  hasLiveDebitActivity?: boolean;
 }
 
 export interface CloudAdminUserBackupPayload {
@@ -1458,6 +1460,8 @@ export interface UserAccountCloudInput {
   activeMode: AccountMode;
   ledgerUpdatedAt?: number;
   depositedMethodIds?: string[];
+  /** Client/cloud-sync guard only; never written to Firestore document fields. */
+  allowZeroLiveOverwrite?: boolean;
 }
 
 export interface CloudUserAccountPayload {

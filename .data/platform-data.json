@@ -21,7 +21,7 @@
       "symbol": "EURUSD_OTC",
       "enabled": true,
       "controlMode": "NEUTRAL",
-      "biasStrength": 4,
+      "biasStrength": 2,
       "marketPattern": "AUTO_MIXED",
       "smoothnessMode": "NORMAL",
       "candleSizeMode": "REALISTIC"
@@ -30,7 +30,7 @@
       "symbol": "GBPUSD_OTC",
       "enabled": true,
       "controlMode": "NEUTRAL",
-      "biasStrength": 4,
+      "biasStrength": 2,
       "marketPattern": "AUTO_MIXED",
       "smoothnessMode": "NORMAL",
       "candleSizeMode": "REALISTIC"
@@ -39,7 +39,7 @@
       "symbol": "USDJPY_OTC",
       "enabled": true,
       "controlMode": "NEUTRAL",
-      "biasStrength": 4,
+      "biasStrength": 2,
       "marketPattern": "AUTO_MIXED",
       "smoothnessMode": "NORMAL",
       "candleSizeMode": "REALISTIC"
@@ -48,7 +48,7 @@
       "symbol": "EURJPY_OTC",
       "enabled": true,
       "controlMode": "NEUTRAL",
-      "biasStrength": 4,
+      "biasStrength": 2,
       "marketPattern": "AUTO_MIXED",
       "smoothnessMode": "NORMAL",
       "candleSizeMode": "REALISTIC"
@@ -57,7 +57,7 @@
       "symbol": "CADJPY_OTC",
       "enabled": true,
       "controlMode": "NEUTRAL",
-      "biasStrength": 4,
+      "biasStrength": 2,
       "marketPattern": "AUTO_MIXED",
       "smoothnessMode": "NORMAL",
       "candleSizeMode": "REALISTIC"
@@ -66,7 +66,7 @@
       "symbol": "USDCAD_OTC",
       "enabled": true,
       "controlMode": "NEUTRAL",
-      "biasStrength": 4,
+      "biasStrength": 2,
       "marketPattern": "AUTO_MIXED",
       "smoothnessMode": "NORMAL",
       "candleSizeMode": "REALISTIC"
@@ -75,7 +75,7 @@
       "symbol": "EURCAD_OTC",
       "enabled": true,
       "controlMode": "NEUTRAL",
-      "biasStrength": 4,
+      "biasStrength": 2,
       "marketPattern": "AUTO_MIXED",
       "smoothnessMode": "NORMAL",
       "candleSizeMode": "REALISTIC"
@@ -84,7 +84,7 @@
       "symbol": "USDBRL_OTC",
       "enabled": true,
       "controlMode": "NEUTRAL",
-      "biasStrength": 4,
+      "biasStrength": 2,
       "marketPattern": "AUTO_MIXED",
       "smoothnessMode": "NORMAL",
       "candleSizeMode": "REALISTIC"
@@ -93,7 +93,7 @@
       "symbol": "USDMXN_OTC",
       "enabled": true,
       "controlMode": "NEUTRAL",
-      "biasStrength": 4,
+      "biasStrength": 2,
       "marketPattern": "AUTO_MIXED",
       "smoothnessMode": "NORMAL",
       "candleSizeMode": "REALISTIC"

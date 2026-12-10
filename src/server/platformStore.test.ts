@@ -456,3 +456,148 @@ test('deposit bonus promo codes: validation, deposit crediting, pause/delete, an
   }
 });
 
+test('reconcileMissingApprovedDepositBalances, poisoned ledger guard, and userAccounts safe merge', async () => {
+  const prevDataDir = process.env.OT_DATA_DIR;
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ot-live-recovery-test-'));
+  process.env.OT_DATA_DIR = tmpDir;
+
+  try {
+    const authStore = await import('./authStore');
+    const platformStore = await import('./platformStore');
+
+    authStore.reloadUsersFromDisk();
+    platformStore.reloadPlatformDataFromDisk();
+
+    // 1. Fresh user starts with ledgerUpdatedAt = 0 so empty $0 wallet never outranks Cloud
+    const trader = authStore.createUser({
+      fullName: 'Recovery Trader',
+      email: 'recovery.trader@gmail.com',
+      password: 'Password123!',
+      country: 'Bangladesh',
+    });
+    assert.equal(trader.account.ledgerUpdatedAt, 0);
+
+    // Approve a $10,000 deposit, then simulate the bug: live.balance dropped to 0, deposit tx has balanceAfter: 0,
+    // and demo activity stamped ledgerUpdatedAt into the future.
+    const dep = platformStore.createDepositRequest({
+      userId: trader.id,
+      userName: trader.fullName,
+      userEmail: trader.email,
+      methodId: 'trc20',
+      network: 'TRC20',
+      amount: 10000,
+      txHash: '0xRecoveryBugRepro10000',
+    });
+    const approved = platformStore.reviewDepositRequest({
+      requestId: dep.id,
+      decision: 'APPROVED',
+      guestAccount: {
+        activeMode: 'DEMO',
+        demo: { balance: 10000, activeTrades: [], closedTrades: [], transactions: [] },
+        live: { balance: 0, activeTrades: [], closedTrades: [], transactions: [] },
+      },
+      persistGuest: () => {},
+    });
+    assert.equal(approved.ok, true);
+
+    const brokenTrader = authStore.findUserById(trader.id)!;
+    brokenTrader.account.live.balance = 0;
+    brokenTrader.account.live.transactions[0]!.balanceAfter = 0;
+    brokenTrader.account.demo.balance = 10001.84;
+    authStore.touchUserLedger(brokenTrader.account, Date.now() + 60_000);
+    authStore.saveUsersToDisk();
+
+    // Reconcile recovers $10,000 and repairs balanceAfter
+    const recoveredCount = platformStore.reconcileMissingApprovedDepositBalances();
+    assert.equal(recoveredCount, 1);
+    const fixedTrader = authStore.findUserById(trader.id)!;
+    assert.equal(fixedTrader.account.live.balance, 10000);
+    assert.equal(fixedTrader.account.live.transactions[0]!.balanceAfter, 10000);
+
+    // Second reconcile is strictly idempotent (must NOT double-credit)
+    const secondRun = platformStore.reconcileMissingApprovedDepositBalances();
+    assert.equal(secondRun, 0);
+    assert.equal(authStore.findUserById(trader.id)!.account.live.balance, 10000);
+
+    // 2. Stale or poisoned $0 cloud snapshot cannot drop a non-zero untouched live balance to $0
+    authStore.restoreOrMergeCloudTraders([
+      {
+        id: trader.id,
+        fullName: trader.fullName,
+        email: trader.email,
+        passwordHash: fixedTrader.passwordHash,
+        country: trader.country,
+        kycStatus: 'UNVERIFIED',
+        demoBalance: 10001.84,
+        liveBalance: 0,
+        activeMode: 'DEMO',
+        ledgerUpdatedAt: Date.now() + 120_000,
+      },
+    ]);
+    assert.equal(authStore.findUserById(trader.id)!.account.live.balance, 10000);
+
+    // 3. mergeCloudUserAccountIntoLocal never lets $0 userAccounts overwrite non-zero live balance,
+    //    yet restores $0 untouched local balance from non-zero cloud userAccounts
+    const zeroOverwriteChanged = authStore.mergeCloudUserAccountIntoLocal(fixedTrader, {
+      demoBalance: 9800,
+      liveBalance: 0,
+      activeMode: 'DEMO',
+      ledgerUpdatedAt: Date.now() + 180_000,
+    });
+    assert.equal(zeroOverwriteChanged, true);
+    assert.equal(authStore.findUserById(trader.id)!.account.live.balance, 10000);
+    assert.equal(authStore.findUserById(trader.id)!.account.demo.balance, 9800);
+
+    const freshUser = authStore.createUser({
+      fullName: 'Cloud Restore Only',
+      email: 'cloud.only.restore@gmail.com',
+      password: 'Password123!',
+      country: 'India',
+    });
+    authStore.touchUserLedger(freshUser.account, Date.now() + 100_000);
+    authStore.saveUsersToDisk();
+
+    const cloudRestoreChanged = authStore.mergeCloudUserAccountIntoLocal(freshUser, {
+      demoBalance: 10000,
+      liveBalance: 750,
+      activeMode: 'LIVE',
+      ledgerUpdatedAt: Date.now() - 50_000,
+    });
+    assert.equal(cloudRestoreChanged, true);
+    assert.equal(authStore.findUserById(freshUser.id)!.account.live.balance, 750);
+
+    // 4. Trader with real live loss must NOT be falsely re-credited by reconcileMissingApprovedDepositBalances
+    fixedTrader.account.live.balance = 0;
+    fixedTrader.account.live.transactions.push({
+      id: 'tx-loss-1',
+      type: 'TRADE_LOSS',
+      amount: 10000,
+      balanceAfter: 0,
+      methodOrAsset: 'EUR/USD',
+      note: 'Lost trade on EUR/USD',
+      status: 'COMPLETED',
+      timestamp: Date.now(),
+    });
+    authStore.saveUsersToDisk();
+    assert.equal(platformStore.reconcileMissingApprovedDepositBalances(), 0);
+    assert.equal(authStore.findUserById(trader.id)!.account.live.balance, 0);
+
+    // 5. Email-matched getRequestsForUser + getAdminCloudExportTraders deduplication
+    const matchedReqs = platformStore.getRequestsForUser('some-other-id-for-email-match', 'RecoveryTrader@gmail.com');
+    assert.equal(matchedReqs.deposits.length, 1);
+    const exportedTraders = platformStore.getAdminCloudExportTraders();
+    assert.equal(
+      exportedTraders.filter((t) => t.email.toLowerCase() === 'recovery.trader@gmail.com').length,
+      1
+    );
+  } finally {
+    if (prevDataDir === undefined) {
+      delete process.env.OT_DATA_DIR;
+    } else {
+      process.env.OT_DATA_DIR = prevDataDir;
+    }
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+

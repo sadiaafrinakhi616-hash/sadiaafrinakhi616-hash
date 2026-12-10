@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -35,6 +35,7 @@ import {
   resolveApiUrl,
 } from './utils/apiClient';
 import {
+  loadNotificationsFromCloud,
   loadPaymentMethodsFromCloud,
   loadPlatformSettingsFromCloud,
   loadUserAccountFromCloud,
@@ -83,7 +84,11 @@ import {
   type UserProfile,
 } from './shared/auth';
 import type { OtpChallengePrompt } from './shared/emailAlerts';
-import { normalizeCampaignSlug, normalizePartnerCode } from './shared/affiliate';
+import {
+  extractReferralParamsFromLocation,
+  normalizeCampaignSlug,
+  normalizePartnerCode,
+} from './shared/affiliate';
 import {
   loadSavedAccounts,
   removeSavedAccount,
@@ -269,11 +274,16 @@ export default function App() {
   const pendingLoginRememberMeRef = useRef<boolean>(true);
   const hasHydratedUserAccountRef = useRef(false);
   const silentGoogleReauthBusyRef = useRef(false);
+  const staticHostDetectedRef = useRef(false);
   const [authMode, setAuthMode] = useState<AuthMode>(() => {
     if (typeof window === 'undefined') return 'login';
     const params = new URLSearchParams(window.location.search);
     if (params.get('mode') === 'signup') return 'signup';
-    if (params.get('ref') && params.get('demo') !== '1') return 'signup';
+    const extracted = extractReferralParamsFromLocation(
+      window.location.pathname,
+      window.location.search
+    );
+    if (extracted.partnerCode && params.get('demo') !== '1') return 'signup';
     return 'login';
   });
   const [authNotice, setAuthNotice] = useState<string | null>(null);
@@ -430,10 +440,8 @@ export default function App() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const refParam = normalizePartnerCode(params.get('ref'));
-    const cmpParam = normalizeCampaignSlug(params.get('cmp'));
-    const subParam = normalizePartnerCode(params.get('sub'));
+    const { partnerCode: refParam, campaignSlug: cmpParam, subAffiliateCode: subParam } =
+      extractReferralParamsFromLocation(window.location.pathname, window.location.search);
 
     if (subParam) {
       setSubAffiliateCodeHint(subParam);
@@ -540,9 +548,10 @@ export default function App() {
 
   const hydratePublicFirestoreFallback = useCallback(async () => {
     try {
-      const [cloudMethods, cloudSettings] = await Promise.all([
+      const [cloudMethods, cloudSettings, cloudNotifications] = await Promise.all([
         loadPaymentMethodsFromCloud().catch(() => null),
         loadPlatformSettingsFromCloud().catch(() => null),
+        loadNotificationsFromCloud().catch(() => null),
       ]);
       if (cloudMethods && cloudMethods.length > 0) {
         setPaymentMethods(cloudMethods);
@@ -552,6 +561,9 @@ export default function App() {
       }
       if (cloudSettings?.otcControls) {
         setOtcControls(cloudSettings.otcControls);
+      }
+      if (cloudNotifications && cloudNotifications.length > 0) {
+        setNotifications(cloudNotifications);
       }
     } catch {
       // Non-fatal fallback
@@ -669,6 +681,9 @@ export default function App() {
             }
             await refreshWalletRequests();
           } else if (authParsed.isBackendUnavailable) {
+            if (!hasExternalApiBase()) {
+              staticHostDetectedRef.current = true;
+            }
             await waitForFirebaseAuthReady();
             const fbUser = auth.currentUser;
             if (fbUser && fbUser.email && fbUser.emailVerified) {
@@ -684,7 +699,13 @@ export default function App() {
                 kycSubmission: null,
               };
               setUser(fallbackProfile);
-              const cloudUserAccount = await loadUserAccountFromCloud(fbUser.uid).catch(() => null);
+              let cloudReadSucceeded = false;
+              const cloudUserAccount = await loadUserAccountFromCloud(fbUser.uid)
+                .then((docData) => {
+                  cloudReadSucceeded = true;
+                  return docData;
+                })
+                .catch(() => null);
               if (cloudUserAccount) {
                 setAccount((prev) => ({
                   ...prev,
@@ -697,7 +718,9 @@ export default function App() {
                       : cloudUserAccount.demoBalance,
                 }));
               }
-              hasHydratedUserAccountRef.current = true;
+              if (cloudReadSucceeded) {
+                hasHydratedUserAccountRef.current = true;
+              }
             }
             await hydratePublicFirestoreFallback();
             return;
@@ -774,6 +797,22 @@ export default function App() {
     const fbUser = auth.currentUser;
     if (!fbUser || !fbUser.emailVerified || !fbUser.email) return;
     if (canonicalizeEmail(fbUser.email) !== canonicalizeEmail(user.email)) return;
+    const hasLiveDebitActivity =
+      (account.accountMode === 'LIVE' &&
+        (account.closedTrades.length > 0 ||
+          account.activeTrades.length > 0 ||
+          account.transactions.some(
+            (tx) =>
+              tx.type === 'TRADE_LOSS' ||
+              tx.type === 'TRADE_WIN' ||
+              tx.type === 'TRADE_TIE' ||
+              tx.type === 'WITHDRAWAL'
+          ))) ||
+      recentWithdrawals.some((w) => w.status !== 'REJECTED');
+    const hasApprovedDeposit = recentDeposits.some((d) => d.status === 'APPROVED');
+    if (account.liveBalance === 0 && hasApprovedDeposit && !hasLiveDebitActivity) {
+      return;
+    }
     const approvedMethods = recentDeposits
       .filter((d) => d.status === 'APPROVED')
       .map((d) => d.methodId)
@@ -787,8 +826,19 @@ export default function App() {
       activeMode: account.accountMode,
       ledgerUpdatedAt: Date.now(),
       depositedMethodIds: approvedMethods,
+      allowZeroLiveOverwrite: hasLiveDebitActivity,
     }).catch(() => undefined);
-  }, [account.accountMode, account.demoBalance, account.liveBalance, recentDeposits, user]);
+  }, [
+    account.accountMode,
+    account.activeTrades,
+    account.closedTrades,
+    account.demoBalance,
+    account.liveBalance,
+    account.transactions,
+    recentDeposits,
+    recentWithdrawals,
+    user,
+  ]);
 
   useEffect(() => {
     void testConnection();
@@ -807,6 +857,9 @@ export default function App() {
     window.addEventListener('online', handleVisibilityOrOnline);
     document.addEventListener('visibilitychange', handleVisibilityOrOnline);
     const syncTickers = async () => {
+      if (staticHostDetectedRef.current && !hasExternalApiBase()) {
+        return;
+      }
       try {
         const res = await fetch(resolveApiUrl('/api/market/tickers'));
         const parsed = await parseApiResponse<{
@@ -816,6 +869,10 @@ export default function App() {
           forexMarketStatus?: { open: boolean; reason: string };
           notifications?: AdminBroadcastNotification[];
         }>(res, 'Failed to load tickers.');
+        if (parsed.isBackendUnavailable && !hasExternalApiBase()) {
+          staticHostDetectedRef.current = true;
+          return;
+        }
         if (!parsed.ok || !parsed.data) return;
         const data = parsed.data;
         if (data.tickers) {
@@ -1217,7 +1274,13 @@ export default function App() {
       };
       setUser(fallbackProfile);
       saveAccountIfRemembered(fallbackProfile, rememberMe);
-      const cloudUserAccount = await loadUserAccountFromCloud(fbUser.uid).catch(() => null);
+      let cloudReadSucceeded = false;
+      const cloudUserAccount = await loadUserAccountFromCloud(fbUser.uid)
+        .then((docData) => {
+          cloudReadSucceeded = true;
+          return docData;
+        })
+        .catch(() => null);
       if (cloudUserAccount) {
         setAccount((prev) => ({
           ...prev,
@@ -1230,7 +1293,9 @@ export default function App() {
               : cloudUserAccount.demoBalance,
         }));
       }
-      hasHydratedUserAccountRef.current = true;
+      if (cloudReadSucceeded) {
+        hasHydratedUserAccountRef.current = true;
+      }
       setAuthNotice(null);
       setActiveTab('trade');
       void hydratePublicFirestoreFallback();
@@ -1579,6 +1644,21 @@ export default function App() {
     void bootstrapSessionAndMarket();
     void refreshPaymentMethods();
   }, [bootstrapSessionAndMarket, navigateToPath, refreshPaymentMethods]);
+
+  const handleCloseDepositModal = useCallback(() => setDepositModalOpen(false), []);
+  const handleCloseWithdrawModal = useCallback(() => setWithdrawModalOpen(false), []);
+  const handleOpenDepositFromWithdraw = useCallback(() => setDepositModalOpen(true), []);
+  const handleOpenLoginFromWithdraw = useCallback(() => {
+    setWithdrawModalOpen(false);
+    handleNavigateAuth(
+      'login',
+      'Sign in with your Gmail account to receive withdrawal OTP verification codes.'
+    );
+  }, [handleNavigateAuth]);
+  const liveTransactionsForWithdraw = useMemo(
+    () => (account.accountMode === 'LIVE' ? account.transactions : []),
+    [account.accountMode, account.transactions]
+  );
 
   if (isAdminRoute && !authChecked) {
     return (
@@ -2149,7 +2229,7 @@ export default function App() {
         liveBalance={account.liveBalance}
         paymentMethods={paymentMethods}
         recentDeposits={recentDeposits}
-        onClose={() => setDepositModalOpen(false)}
+        onClose={handleCloseDepositModal}
         onRefillDemo={handleRefillDemo}
         onSubmitDeposit={handleSubmitCryptoDeposit}
       />
@@ -2160,17 +2240,11 @@ export default function App() {
         liveBalance={account.liveBalance}
         paymentMethods={paymentMethods}
         recentDeposits={recentDeposits}
-        liveTransactions={account.accountMode === 'LIVE' ? account.transactions : []}
+        liveTransactions={liveTransactionsForWithdraw}
         recentWithdrawals={recentWithdrawals}
-        onClose={() => setWithdrawModalOpen(false)}
-        onOpenDeposit={() => setDepositModalOpen(true)}
-        onOpenLogin={() => {
-          setWithdrawModalOpen(false);
-          handleNavigateAuth(
-            'login',
-            'Sign in with your Gmail account to receive withdrawal OTP verification codes.'
-          );
-        }}
+        onClose={handleCloseWithdrawModal}
+        onOpenDeposit={handleOpenDepositFromWithdraw}
+        onOpenLogin={handleOpenLoginFromWithdraw}
         onRequestWithdrawOtp={handleRequestWithdrawOtp}
         onSubmitWithdrawal={handleSubmitCryptoWithdrawal}
       />

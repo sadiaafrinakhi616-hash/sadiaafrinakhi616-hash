@@ -354,7 +354,7 @@ export async function getGcpMetadataAccessToken(): Promise<string | null> {
   if (cachedMetadataToken && cachedMetadataToken.expiresAt - 30_000 > now) {
     return cachedMetadataToken.token;
   }
-  if (metadataCheckedAt > 0 && now - metadataCheckedAt < 60_000 && !cachedMetadataToken) {
+  if (metadataCheckedAt > 0 && now - metadataCheckedAt < 5_000 && !cachedMetadataToken) {
     return null;
   }
   metadataCheckedAt = now;
@@ -362,7 +362,7 @@ export async function getGcpMetadataAccessToken(): Promise<string | null> {
   const res = await fetchJsonWithTimeout(
     'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token',
     { 'Metadata-Flavor': 'Google' },
-    450
+    1200
   );
   if (!res || res.status !== 200 || !res.json || typeof res.json !== 'object') {
     return null;
