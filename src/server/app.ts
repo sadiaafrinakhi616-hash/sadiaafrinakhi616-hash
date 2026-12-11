@@ -134,6 +134,7 @@ import {
   getCloudSyncFlags,
   getOtcControl,
   getOtcControls,
+  getOtpSecuritySettings,
   getPaymentMethods,
   getPublicNotifications,
   getRequestsForUser,
@@ -153,6 +154,7 @@ import {
   updateAssetPayouts,
   updateBonusCode,
   updateOtcControl,
+  updateOtpSecuritySettings,
   updatePaymentMethod,
   upsertBonusCode,
   verifyAdminPasscode,
@@ -1080,6 +1082,7 @@ export async function createBrokerApp(
       token: freshToken,
       user: ctx.user ? toPublicUserProfile(ctx.user) : null,
       state: toAccountState(ctx.account, ctx.label),
+      otpSettings: getOtpSecuritySettings(),
     });
   });
 
@@ -1164,6 +1167,23 @@ export async function createBrokerApp(
     const user = findUserByEmail(email);
     if (!user || !verifyPassword(password, user.passwordHash)) {
       res.status(401).json({ error: 'Invalid email or password.' });
+      return;
+    }
+
+    if (!getOtpSecuritySettings().loginOtpEnabled) {
+      await Promise.all([
+        settleExpiredTradesForAccount(user.account, () => saveUsersToDisk(), undefined, user.id),
+        syncUserKycFromCloudIfNeeded(user, true),
+      ]);
+      const token = createSessionToken(user.id);
+      const rememberToken = rememberMe !== false ? createRememberToken(user.id) : undefined;
+      setUserAuthCookies(req, res, token, rememberToken);
+      res.json({
+        otpRequired: false,
+        token,
+        user: toPublicUserProfile(user),
+        state: toAccountState(user.account, user.fullName),
+      });
       return;
     }
 
@@ -1947,6 +1967,13 @@ export async function createBrokerApp(
       return;
     }
 
+    if (!getOtpSecuritySettings().withdrawOtpEnabled) {
+      res.json({
+        otpRequired: false,
+      });
+      return;
+    }
+
     const prompt = await issueWithdrawOtpChallenge({
       userId: ctx.user.id,
       fullName: ctx.user.fullName,
@@ -2012,17 +2039,19 @@ export async function createBrokerApp(
       return;
     }
 
-    const otpCheck = verifyWithdrawOtpChallenge({
-      challengeToken: typeof otpChallengeToken === 'string' ? otpChallengeToken : '',
-      otpCode,
-      userId: ctx.user.id,
-      methodId: method.id,
-      amount: validation.normalizedAmount,
-      destinationAddress: validation.normalizedAddress,
-    });
-    if (!otpCheck.ok) {
-      res.status(otpCheck.status).json({ error: otpCheck.error });
-      return;
+    if (getOtpSecuritySettings().withdrawOtpEnabled) {
+      const otpCheck = verifyWithdrawOtpChallenge({
+        challengeToken: typeof otpChallengeToken === 'string' ? otpChallengeToken : '',
+        otpCode,
+        userId: ctx.user.id,
+        methodId: method.id,
+        amount: validation.normalizedAmount,
+        destinationAddress: validation.normalizedAddress,
+      });
+      if (!otpCheck.ok) {
+        res.status(otpCheck.status).json({ error: otpCheck.error });
+        return;
+      }
     }
 
     ctx.account.live.balance =
@@ -2425,6 +2454,7 @@ export async function createBrokerApp(
       cloudSyncFlags: getCloudSyncFlags(),
       emailStatus: getEmailTransportStatus(),
       emailOutbox: getAdminEmailOutbox(),
+      otpSettings: getOtpSecuritySettings(),
     });
   });
 
@@ -2501,7 +2531,36 @@ export async function createBrokerApp(
     res.json({
       emailStatus: getEmailTransportStatus(),
       emailOutbox: getAdminEmailOutbox(),
+      otpSettings: getOtpSecuritySettings(),
     });
+  });
+
+  app.patch('/api/admin/otp-settings', requireAdmin, (req, res) => {
+    const body = (req.body ?? {}) as {
+      loginOtpEnabled?: unknown;
+      withdrawOtpEnabled?: unknown;
+    };
+    if (
+      body.loginOtpEnabled !== undefined &&
+      typeof body.loginOtpEnabled !== 'boolean'
+    ) {
+      res.status(400).json({ error: 'loginOtpEnabled must be a boolean.' });
+      return;
+    }
+    if (
+      body.withdrawOtpEnabled !== undefined &&
+      typeof body.withdrawOtpEnabled !== 'boolean'
+    ) {
+      res.status(400).json({ error: 'withdrawOtpEnabled must be a boolean.' });
+      return;
+    }
+    const otpSettings = updateOtpSecuritySettings({
+      loginOtpEnabled:
+        typeof body.loginOtpEnabled === 'boolean' ? body.loginOtpEnabled : undefined,
+      withdrawOtpEnabled:
+        typeof body.withdrawOtpEnabled === 'boolean' ? body.withdrawOtpEnabled : undefined,
+    });
+    res.json({ otpSettings });
   });
 
   app.get('/api/admin/affiliates', requireAdmin, (_req, res) => {

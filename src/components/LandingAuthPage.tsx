@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   BookOpen,
@@ -28,6 +29,7 @@ import {
 import {
   isValidOtpCodeFormat,
   normalizeOtpInput,
+  type LoginSubmitResult,
   type OtpChallengePrompt,
 } from '../shared/emailAlerts';
 import {
@@ -50,7 +52,7 @@ interface LandingAuthPageProps {
     email: string,
     password: string,
     rememberMe: boolean
-  ) => Promise<OtpChallengePrompt>;
+  ) => Promise<LoginSubmitResult>;
   onVerifyLoginOtp: (challengeToken: string, otpCode: string) => Promise<void>;
   onResendLoginOtp: (challengeToken: string) => Promise<OtpChallengePrompt>;
   onGoogleLogin: (rememberMe: boolean) => Promise<void>;
@@ -344,10 +346,12 @@ export const LandingAuthPage: React.FC<LandingAuthPageProps> = ({
       }
       setSubmitting(true);
       try {
-        const prompt = await onLogin(email, password, rememberMe);
-        setOtpPrompt(prompt);
-        setOtpCode('');
-        setResendCooldown(prompt.resendCooldownSeconds);
+        const result = await onLogin(email, password, rememberMe);
+        if (result.otpRequired) {
+          setOtpPrompt(result.prompt);
+          setOtpCode('');
+          setResendCooldown(result.prompt.resendCooldownSeconds);
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Unable to sign in.');
       } finally {
@@ -645,18 +649,49 @@ export const LandingAuthPage: React.FC<LandingAuthPageProps> = ({
                 data-testid="landing-otp-form"
                 className="flex flex-col gap-5"
               >
-                <div className="flex flex-col gap-1.5">
-                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00c853]">
-                    <MailCheck className="w-4 h-4" />
-                    <span>Gmail Security Verification</span>
-                  </div>
-                  <p className="text-xs sm:text-[13px] text-slate-300 leading-relaxed">
-                    {otpPrompt.deliveryMode === 'SENT'
-                      ? `We sent a 6-digit verification code to ${otpPrompt.maskedEmail}. Enter it below to access your Option Trading account.`
-                      : otpPrompt.deliveryMode === 'PREVIEW_ONLY'
-                        ? `Verification OTP ready for ${otpPrompt.maskedEmail}. Check Admin Panel → Email & OTP Alerts if SMTP delivery is not configured.`
-                        : `Email notice for ${otpPrompt.maskedEmail}: ${otpPrompt.emailError ?? 'Check email settings.'}`}
-                  </p>
+                <div className="flex flex-col gap-2">
+                  {otpPrompt.deliveryMode === 'SENT' ? (
+                    <>
+                      <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00c853]">
+                        <MailCheck className="w-4 h-4 shrink-0" />
+                        <span>Gmail Security Verification</span>
+                      </div>
+                      <p className="text-xs sm:text-[13px] text-slate-300 leading-relaxed">
+                        We sent a 6-digit verification code to {otpPrompt.maskedEmail}. Enter it below to access your Option Trading account.
+                      </p>
+                    </>
+                  ) : otpPrompt.deliveryMode === 'PREVIEW_ONLY' ? (
+                    <div
+                      data-testid="otp-delivery-warning"
+                      className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 flex flex-col gap-1"
+                    >
+                      <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+                        <AlertTriangle className="w-4 h-4 shrink-0" />
+                        <span>Email Delivery Not Configured on This Host</span>
+                      </div>
+                      <p className="text-xs text-amber-100/90 leading-relaxed">
+                        No OTP email was sent to {otpPrompt.maskedEmail} because email credentials are not set on this server. Add{' '}
+                        <span className="font-mono text-white">GMAIL_USER</span> &amp;{' '}
+                        <span className="font-mono text-white">GMAIL_APP_PASSWORD</span> (or{' '}
+                        <span className="font-mono text-white">RESEND_API_KEY</span>) and{' '}
+                        <span className="font-mono text-white">SESSION_SECRET</span> in your host&apos;s Environment Variables and redeploy, or go back and use Google Sign-In.
+                      </p>
+                    </div>
+                  ) : (
+                    <div
+                      data-testid="otp-delivery-error"
+                      className="rounded-lg border border-[#ff1744]/35 bg-[#ff1744]/10 px-3.5 py-2.5 flex flex-col gap-1"
+                    >
+                      <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#ff6b81]">
+                        <AlertTriangle className="w-4 h-4 shrink-0" />
+                        <span>Email Delivery Failed</span>
+                      </div>
+                      <p className="text-xs text-rose-100/90 leading-relaxed">
+                        Could not deliver OTP to {otpPrompt.maskedEmail}:{' '}
+                        {otpPrompt.emailError ?? 'Check SMTP or Resend credentials and redeploy.'}
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {/* Outlined Floating Label OTP Field */}

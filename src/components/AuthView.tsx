@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   Eye,
   EyeOff,
@@ -20,6 +21,7 @@ import {
 import {
   isValidOtpCodeFormat,
   normalizeOtpInput,
+  type LoginSubmitResult,
   type OtpChallengePrompt,
 } from '../shared/emailAlerts';
 import { Logo } from './Logo';
@@ -34,7 +36,7 @@ interface AuthViewProps {
     email: string,
     password: string,
     rememberMe: boolean
-  ) => Promise<OtpChallengePrompt>;
+  ) => Promise<LoginSubmitResult>;
   onVerifyLoginOtp: (challengeToken: string, otpCode: string) => Promise<void>;
   onResendLoginOtp: (challengeToken: string) => Promise<OtpChallengePrompt>;
   onRemoveSavedAccount: (userId: string) => void;
@@ -181,10 +183,12 @@ export const AuthView: React.FC<AuthViewProps> = ({
       }
       setSubmitting(true);
       try {
-        const prompt = await onLogin(email, password, rememberMe);
-        setOtpPrompt(prompt);
-        setOtpCode('');
-        setResendCooldown(prompt.resendCooldownSeconds);
+        const result = await onLogin(email, password, rememberMe);
+        if (result.otpRequired) {
+          setOtpPrompt(result.prompt);
+          setOtpCode('');
+          setResendCooldown(result.prompt.resendCooldownSeconds);
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Unable to sign in.');
       } finally {
@@ -241,23 +245,55 @@ export const AuthView: React.FC<AuthViewProps> = ({
             className="flex flex-col gap-4"
           >
             <div>
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00c853] mb-1">
-                <MailCheck className="w-4 h-4" />
-                <span>Gmail OTP Verification</span>
-              </div>
-              <h1
-                className="text-2xl font-bold text-white"
-                style={{ fontFamily: 'var(--font-display)' }}
-              >
-                Enter Login OTP Code
-              </h1>
-              <p className="text-sm text-slate-400 mt-1">
-                {otpPrompt.deliveryMode === 'SENT'
-                  ? `We sent a 6-digit OTP code to ${otpPrompt.maskedEmail}. Check your Gmail inbox or spam folder.`
-                  : otpPrompt.deliveryMode === 'PREVIEW_ONLY'
-                    ? `OTP generated for ${otpPrompt.maskedEmail}. Configure GMAIL_USER & GMAIL_APP_PASSWORD (or RESEND_API_KEY) in Secrets for live inbox delivery, or inspect Admin Panel → Email & OTP Alerts.`
-                    : `Delivery issue for ${otpPrompt.maskedEmail}: ${otpPrompt.emailError ?? 'Check email configuration.'}`}
-              </p>
+              {otpPrompt.deliveryMode === 'SENT' ? (
+                <>
+                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00c853] mb-1">
+                    <MailCheck className="w-4 h-4" />
+                    <span>Gmail OTP Verification</span>
+                  </div>
+                  <h1
+                    className="text-2xl font-bold text-white"
+                    style={{ fontFamily: 'var(--font-display)' }}
+                  >
+                    Enter Login OTP Code
+                  </h1>
+                  <p className="text-sm text-slate-400 mt-1">
+                    We sent a 6-digit OTP code to {otpPrompt.maskedEmail}. Check your Gmail inbox or spam folder.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div
+                    className={`inline-flex items-center gap-1.5 text-xs font-semibold mb-1 ${
+                      otpPrompt.deliveryMode === 'PREVIEW_ONLY' ? 'text-amber-300' : 'text-[#ff6b81]'
+                    }`}
+                  >
+                    <AlertTriangle className="w-4 h-4" />
+                    <span>
+                      {otpPrompt.deliveryMode === 'PREVIEW_ONLY'
+                        ? 'Email Delivery Not Configured on Host'
+                        : 'Email Delivery Failed'}
+                    </span>
+                  </div>
+                  <h1
+                    className="text-2xl font-bold text-white"
+                    style={{ fontFamily: 'var(--font-display)' }}
+                  >
+                    Enter Login OTP Code
+                  </h1>
+                  <p
+                    className={`text-xs mt-2 rounded-lg border px-3 py-2 leading-relaxed ${
+                      otpPrompt.deliveryMode === 'PREVIEW_ONLY'
+                        ? 'border-amber-500/35 bg-amber-500/10 text-amber-100/90'
+                        : 'border-[#ff1744]/35 bg-[#ff1744]/10 text-rose-100/90'
+                    }`}
+                  >
+                    {otpPrompt.deliveryMode === 'PREVIEW_ONLY'
+                      ? `No OTP email was sent to ${otpPrompt.maskedEmail}. Configure GMAIL_USER & GMAIL_APP_PASSWORD (or RESEND_API_KEY) and SESSION_SECRET in your hosting Environment Variables and redeploy.`
+                      : `Delivery issue for ${otpPrompt.maskedEmail}: ${otpPrompt.emailError ?? 'Check email configuration.'}`}
+                  </p>
+                </>
+              )}
             </div>
 
             <div>

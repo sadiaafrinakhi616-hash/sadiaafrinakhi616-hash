@@ -77,9 +77,33 @@ function getSecretFile(): string {
   return path.resolve(getDataDir(), '.session-secret');
 }
 
+export function deriveSessionSecretFromEnv(
+  env: Record<string, string | undefined> = process.env
+): string | null {
+  const explicit = env.SESSION_SECRET?.trim();
+  if (explicit && explicit.length >= 16) {
+    return explicit;
+  }
+  const serverSecrets = [
+    env.GMAIL_APP_PASSWORD?.replace(/\s+/g, ''),
+    env.RESEND_API_KEY?.trim(),
+    env.SMTP_PASS?.trim(),
+    env.ADMIN_PASSCODE?.trim(),
+  ].filter((part): part is string => Boolean(part && part.length > 0));
+
+  if (serverSecrets.length > 0) {
+    return crypto
+      .createHmac('sha256', serverSecrets.join('|'))
+      .update('option-trading-session-secret-v1')
+      .digest('hex');
+  }
+  return null;
+}
+
 function loadOrCreateSessionSecret(): string {
-  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
-    return process.env.SESSION_SECRET;
+  const derived = deriveSessionSecretFromEnv(process.env);
+  if (derived) {
+    return derived;
   }
   try {
     const dataDir = getDataDir();

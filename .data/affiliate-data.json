@@ -8,7 +8,48 @@
     "autoApprovePartners": true
   },
   "hasLocalSettingsEdits": false,
-  "partners": [],
+  "partners": [
+    {
+      "id": "part_3a3515f15d55",
+      "userId": "usr-8f9da9c9-a00f-4d57-b1f5-c1caea496fe4",
+      "fullName": "shifatfx86",
+      "email": "shifatfx86@gmail.com",
+      "partnerCode": "SHIFAT",
+      "status": "ACTIVE",
+      "commissionModel": "TURNOVER",
+      "level": 1,
+      "customRevSharePercent": null,
+      "customTurnoverPercent": null,
+      "parentPartnerId": null,
+      "parentPartnerCode": null,
+      "clicksCount": 0,
+      "registrationsCount": 0,
+      "ftdCount": 0,
+      "totalDepositsAmount": 0,
+      "totalTurnoverAmount": 0,
+      "revShareEarned": 0,
+      "turnoverEarned": 0,
+      "subAffiliateEarned": 0,
+      "manualAdjustment": 0,
+      "totalWithdrawn": 0,
+      "pendingWithdrawal": 0,
+      "campaigns": [
+        {
+          "id": "cmp_85b13ba9fa",
+          "partnerId": "part_3a3515f15d55",
+          "name": "Main Partner Link",
+          "slug": "main",
+          "target": "REGISTER",
+          "clicks": 0,
+          "registrations": 0,
+          "ftds": 0,
+          "createdAt": 1796724587459
+        }
+      ],
+      "createdAt": 1796724587459,
+      "updatedAt": 1796724587459
+    }
+  ],
   "attributions": [],
   "payouts": [],
   "ledgerEvents": []

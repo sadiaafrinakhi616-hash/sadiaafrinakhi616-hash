@@ -7,11 +7,14 @@ import {
   ArrowUpFromLine,
   Award,
   Bell,
+  Check,
   CheckCircle2,
   Clock,
   Cloud,
   CloudOff,
+  Copy,
   CreditCard,
+  ExternalLink,
   Eye,
   FileCheck2,
   Handshake,
@@ -68,9 +71,11 @@ import {
   type AdminTraderSummary,
 } from '../shared/auth';
 import {
+  DEFAULT_OTP_SECURITY_SETTINGS,
   formatEmailDollarAmount,
   type EmailOutboxEntry,
   type EmailTransportStatus,
+  type OtpSecuritySettings,
 } from '../shared/emailAlerts';
 import {
   AFFILIATE_TIERS,
@@ -87,6 +92,11 @@ import {
   type AdminUserBackupInput,
   type AdminWalletRequestBackupInput,
 } from '../shared/firestorePayload';
+import firebaseConfig from '../../firebase-applet-config.json';
+import {
+  FirebasePopupAuthError,
+  buildFirebaseAuthorizedDomainsUrl,
+} from '../shared/firebaseAuthHelpers';
 import {
   deleteBonusCodeFromCloud,
   deleteNotificationFromCloud,
@@ -176,6 +186,7 @@ interface AdminDashboardProps {
   onOtcControlsUpdated?: (controls: OtcControlMap) => void;
   onPaymentMethodsUpdated: (methods: PaymentMethodConfig[]) => void;
   onNotificationsUpdated?: (notifications: AdminBroadcastNotification[]) => void;
+  onOtpSettingsUpdated?: (settings: OtpSecuritySettings) => void;
   onWalletUpdated: () => Promise<void>;
 }
 
@@ -286,6 +297,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onOtcControlsUpdated,
   onPaymentMethodsUpdated,
   onNotificationsUpdated,
+  onOtpSettingsUpdated,
   onWalletUpdated,
 }) => {
   activeUserSessionToken = userSessionToken ?? null;
@@ -374,6 +386,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [emailStatus, setEmailStatus] = useState<EmailTransportStatus | null>(null);
   const [emailOutbox, setEmailOutbox] = useState<EmailOutboxEntry[]>([]);
   const [refreshingEmails, setRefreshingEmails] = useState(false);
+  const [otpSettings, setOtpSettings] = useState<OtpSecuritySettings>({
+    ...DEFAULT_OTP_SECURITY_SETTINGS,
+  });
+  const [savingOtpSettings, setSavingOtpSettings] = useState(false);
 
   // Affiliate Partner System management state
   const [affiliateData, setAffiliateData] = useState<AdminAffiliateOverviewData | null>(null);
@@ -417,6 +433,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [isCloudAdmin, setIsCloudAdmin] = useState(false);
   const [cloudSyncBusy, setCloudSyncBusy] = useState(false);
   const [cloudLastSyncedAt, setCloudLastSyncedAt] = useState<number | null>(null);
+  const [unauthorizedDomainInfo, setUnauthorizedDomainInfo] = useState<{
+    host: string;
+    authorizedDomainsUrl: string;
+  } | null>(null);
+  const [copiedDomainHost, setCopiedDomainHost] = useState(false);
   const [failedScannerIds, setFailedScannerIds] = useState<Record<string, boolean>>({});
   const autoSyncedCloudSessionRef = useRef(false);
   const cloudSyncBusyRef = useRef(false);
@@ -434,6 +455,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onPaymentMethodsUpdatedRef.current = onPaymentMethodsUpdated;
   const onNotificationsUpdatedRef = useRef(onNotificationsUpdated);
   onNotificationsUpdatedRef.current = onNotificationsUpdated;
+  const onOtpSettingsUpdatedRef = useRef(onOtpSettingsUpdated);
+  onOtpSettingsUpdatedRef.current = onOtpSettingsUpdated;
 
   const payoutsFromDraft = useCallback(
     (draft: Record<AssetSymbol, string>): AssetPayoutMap =>
@@ -500,12 +523,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setBonusCodes([]);
     setEmailStatus(null);
     setEmailOutbox([]);
+    setOtpSettings({ ...DEFAULT_OTP_SECURITY_SETTINGS });
     setAffiliateData(null);
     setInspectingPartnerId(null);
     setEditingPartner(null);
     setStats(null);
     setActionMsg(null);
     setActionErr(null);
+    setUnauthorizedDomainInfo(null);
     setInspectingTrader(null);
     setKycPreviewUrls((prev) => {
       if (prev.front) URL.revokeObjectURL(prev.front);
@@ -518,7 +543,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const unsub = subscribeFirebaseAdminAuth(({ user, isAdmin }) => {
       setCloudUser(user);
       setIsCloudAdmin(isAdmin);
-      if (!isAdmin) {
+      if (isAdmin) {
+        setUnauthorizedDomainInfo(null);
+      } else {
         autoSyncedCloudSessionRef.current = false;
       }
     });
@@ -631,6 +658,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           affiliates?: AdminAffiliateOverviewData;
           emailStatus?: EmailTransportStatus;
           emailOutbox?: EmailOutboxEntry[];
+          otpSettings?: OtpSecuritySettings;
         }>(res, 'Failed to load admin overview.');
         if (data.volumeStats) setStats(data.volumeStats);
         if (data.deposits) setDeposits(data.deposits);
@@ -648,6 +676,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         }
         if (data.emailStatus) setEmailStatus(data.emailStatus);
         if (Array.isArray(data.emailOutbox)) setEmailOutbox(data.emailOutbox);
+        if (data.otpSettings) {
+          setOtpSettings(data.otpSettings);
+          onOtpSettingsUpdatedRef.current?.(data.otpSettings);
+        }
         if (data.payouts) {
           syncPayoutInputs(data.payouts);
           onPayoutsUpdatedRef.current(data.payouts);
@@ -691,15 +723,65 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       const parsed = await parseApiResponse<{
         emailStatus?: EmailTransportStatus;
         emailOutbox?: EmailOutboxEntry[];
+        otpSettings?: OtpSecuritySettings;
       }>(res, 'Failed to refresh email outbox.');
       if (!parsed.ok || !parsed.data) return;
       const data = parsed.data;
       if (data.emailStatus) setEmailStatus(data.emailStatus);
       if (Array.isArray(data.emailOutbox)) setEmailOutbox(data.emailOutbox);
+      if (data.otpSettings) {
+        setOtpSettings(data.otpSettings);
+        onOtpSettingsUpdatedRef.current?.(data.otpSettings);
+      }
     } finally {
       setRefreshingEmails(false);
     }
   }, [adminToken, clearSensitiveDashboardState]);
+
+  const handleToggleOtpSetting = async (
+    key: 'loginOtpEnabled' | 'withdrawOtpEnabled'
+  ) => {
+    if (!adminToken || savingOtpSettings) return;
+    setSavingOtpSettings(true);
+    setActionMsg(null);
+    setActionErr(null);
+    const nextValue = !otpSettings[key];
+    try {
+      const res = await adminFetch('/api/admin/otp-settings', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        body: JSON.stringify({ [key]: nextValue }),
+      });
+      if (res.status === 401) {
+        markAdminTabUnlocked(false);
+        clearSensitiveDashboardState();
+        setLockNotice('Admin session locked or expired. Enter your passcode again.');
+        return;
+      }
+      const data = await readAdminJson<{
+        error?: string;
+        otpSettings?: OtpSecuritySettings;
+      }>(res, 'Failed to update Gmail OTP settings.');
+      if (data.otpSettings) {
+        setOtpSettings(data.otpSettings);
+        onOtpSettingsUpdatedRef.current?.(data.otpSettings);
+        const label = key === 'loginOtpEnabled' ? 'Login Gmail OTP' : 'Withdrawal Gmail OTP';
+        setActionMsg(
+          `${label} is now ${data.otpSettings[key] ? 'ON (6-digit Gmail OTP required)' : 'OFF (Direct access without OTP)'}.`
+        );
+      }
+    } catch (err) {
+      setActionErr(
+        err instanceof Error ? err.message : 'Unable to update Gmail OTP setting.'
+      );
+    } finally {
+      setSavingOtpSettings(false);
+    }
+  };
 
   const markServerCloudSynced = useCallback(
     async (token: string, scope: { payment?: boolean; settings?: boolean }) => {
@@ -906,17 +988,45 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleConnectGoogleCloudSync = async () => {
     setActionErr(null);
     setActionMsg(null);
+    setUnauthorizedDomainInfo(null);
     try {
       await signInAdminWithGoogle();
     } catch (err) {
-      setActionErr(
-        err instanceof Error ? err.message : 'Failed to connect Google Cloud Sync.'
-      );
+      if (err instanceof FirebasePopupAuthError && err.isUnauthorizedDomain) {
+        setUnauthorizedDomainInfo({
+          host: err.host,
+          authorizedDomainsUrl: err.authorizedDomainsUrl,
+        });
+        setActionErr(err.message);
+        return;
+      }
+      const message =
+        err instanceof Error ? err.message : 'Failed to connect Google Cloud Sync.';
+      if (message.toLowerCase().includes('unauthorized-domain')) {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+        setUnauthorizedDomainInfo({
+          host,
+          authorizedDomainsUrl: buildFirebaseAuthorizedDomainsUrl(firebaseConfig.projectId),
+        });
+      }
+      setActionErr(message);
+    }
+  };
+
+  const handleCopyUnauthorizedHost = async () => {
+    if (!unauthorizedDomainInfo) return;
+    try {
+      await navigator.clipboard.writeText(unauthorizedDomainInfo.host);
+      setCopiedDomainHost(true);
+      window.setTimeout(() => setCopiedDomainHost(false), 2000);
+    } catch {
+      // Ignore clipboard permission errors in restricted contexts
     }
   };
 
   const handleDisconnectGoogleCloudSync = async () => {
     await signOutAdminFirebase().catch(() => undefined);
+    setUnauthorizedDomainInfo(null);
     setActionMsg('Disconnected Google Cloud Sync session.');
   };
 
@@ -2572,6 +2682,83 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               className="text-xs text-[#ff6b81] bg-[#ff1744]/10 border border-[#ff1744]/30 rounded-xl px-4 py-3"
             >
               {actionErr}
+            </div>
+          )}
+
+          {unauthorizedDomainInfo && !isCloudAdmin && (
+            <div
+              data-testid="firebase-domain-fix-card"
+              className="bg-[#151a21] border border-amber-400/35 rounded-2xl p-4 sm:p-5 flex flex-col gap-3"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="text-sm font-bold text-amber-200">
+                    Authorize This Netlify Domain in Firebase (One-Time Setup)
+                  </div>
+                  <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                    Google Sign-In popups are blocked on new hosting domains until added to Firebase Console. Add the domain below once, then both Connect Google Cloud Sync and user Google Sign-In will work immediately.
+                  </p>
+                </div>
+                <a
+                  href={unauthorizedDomainInfo.authorizedDomainsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="open-firebase-domains-link"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0b0e11] text-xs font-bold shrink-0"
+                >
+                  <span>Open Firebase Authorized Domains</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+
+              <div className="bg-[#0b0e11] border border-white/[0.08] rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+                    Domain to Add:
+                  </span>
+                  <code
+                    data-testid="firebase-unauthorized-host"
+                    className="text-xs font-mono text-white font-semibold truncate"
+                  >
+                    {unauthorizedDomainInfo.host}
+                  </code>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="copy-firebase-domain-btn"
+                    onClick={() => void handleCopyUnauthorizedHost()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs font-semibold text-white cursor-pointer"
+                  >
+                    {copiedDomainHost ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-[#00c853]" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy Domain</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="retry-cloud-sync-btn"
+                    onClick={() => void handleConnectGoogleCloudSync()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#00c853]/15 hover:bg-[#00c853]/25 border border-[#00c853]/40 text-xs font-semibold text-[#00c853] cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Retry Connect</span>
+                  </button>
+                </div>
+              </div>
+
+              <ol className="text-xs text-slate-300 list-decimal list-inside space-y-1">
+                <li>Click <strong>Open Firebase Authorized Domains</strong> above (Authentication → Settings → Authorized domains).</li>
+                <li>Click <strong>Add domain</strong>, paste <code className="text-white font-mono">{unauthorizedDomainInfo.host}</code>, and save.</li>
+                <li>Return here and click <strong>Retry Connect</strong>.</li>
+              </ol>
             </div>
           )}
 
@@ -4844,6 +5031,91 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               data-testid="admin-emails-section"
               className="flex flex-col gap-5"
             >
+              {/* Gmail OTP Security Controls */}
+              <div
+                data-testid="admin-otp-controls-card"
+                className="bg-[#151a21] border border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col gap-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <ShieldCheck className="w-5 h-5 text-[#00c853] shrink-0 mt-0.5" />
+                    <div>
+                      <h2
+                        className="text-base font-bold text-white"
+                        style={{ fontFamily: 'var(--font-display)' }}
+                      >
+                        Gmail OTP Verification Controls
+                      </h2>
+                      <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                        Turn Gmail OTP ON or OFF anytime. When OFF, users sign in and submit withdrawals directly without needing a Gmail OTP code or SMTP secrets.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="bg-[#0b0e11] border border-white/[0.08] rounded-xl p-4 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <Lock className="w-4 h-4 text-sky-400 shrink-0" />
+                        <span className="text-sm font-bold text-white">Login Gmail OTP</span>
+                      </div>
+                      <p className="text-xs text-slate-400 mt-1">
+                        {otpSettings.loginOtpEnabled
+                          ? 'ON — Users must verify a 6-digit Gmail OTP after password login.'
+                          : 'OFF — Users sign in directly with email and password.'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={otpSettings.loginOtpEnabled}
+                      disabled={savingOtpSettings}
+                      data-testid="toggle-login-otp-btn"
+                      onClick={() => void handleToggleOtpSetting('loginOtpEnabled')}
+                      className={`shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 ${
+                        otpSettings.loginOtpEnabled
+                          ? 'bg-[#00c853]/15 border-[#00c853]/40 text-[#00c853]'
+                          : 'bg-white/[0.04] border-white/[0.12] text-slate-300 hover:bg-white/[0.08]'
+                      }`}
+                    >
+                      <Power className="w-3.5 h-3.5" />
+                      <span>{otpSettings.loginOtpEnabled ? 'ON' : 'OFF'}</span>
+                    </button>
+                  </div>
+
+                  <div className="bg-[#0b0e11] border border-white/[0.08] rounded-xl p-4 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <ArrowUpFromLine className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span className="text-sm font-bold text-white">Withdrawal Gmail OTP</span>
+                      </div>
+                      <p className="text-xs text-slate-400 mt-1">
+                        {otpSettings.withdrawOtpEnabled
+                          ? 'ON — Users must verify a 6-digit Gmail OTP before withdrawing.'
+                          : 'OFF — Users submit withdrawal requests directly without OTP.'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={otpSettings.withdrawOtpEnabled}
+                      disabled={savingOtpSettings}
+                      data-testid="toggle-withdraw-otp-btn"
+                      onClick={() => void handleToggleOtpSetting('withdrawOtpEnabled')}
+                      className={`shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 ${
+                        otpSettings.withdrawOtpEnabled
+                          ? 'bg-[#00c853]/15 border-[#00c853]/40 text-[#00c853]'
+                          : 'bg-white/[0.04] border-white/[0.12] text-slate-300 hover:bg-white/[0.08]'
+                      }`}
+                    >
+                      <Power className="w-3.5 h-3.5" />
+                      <span>{otpSettings.withdrawOtpEnabled ? 'ON' : 'OFF'}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
               <div
                 className={`border rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 ${
                   emailStatus?.configured
@@ -4866,7 +5138,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <p className="text-xs text-slate-300 mt-1 leading-relaxed">
                       {emailStatus?.configured
                         ? `All Login OTP, Withdraw OTP, Deposit Complete, Pending Withdraw, and Complete Withdraw emails are delivered from ${emailStatus.senderAddress ?? 'configured sender'}.`
-                        : 'To deliver real emails to user Gmail inboxes, add GMAIL_USER and a Gmail App Password as GMAIL_APP_PASSWORD (or RESEND_API_KEY) in AI Studio Secrets. Until configured, all generated OTPs and transaction emails appear safely below for testing.'}
+                        : 'To deliver real emails to user Gmail inboxes, add GMAIL_USER and a Gmail App Password as GMAIL_APP_PASSWORD (or RESEND_API_KEY) in Netlify Environment Variables (with Functions scope, then redeploy) or AI Studio Secrets. Until configured, generated OTPs appear safely below for testing.'}
                     </p>
                   </div>
                 </div>

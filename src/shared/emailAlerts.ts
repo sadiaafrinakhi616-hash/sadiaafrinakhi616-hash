@@ -37,6 +37,20 @@ export interface OtpChallengePrompt {
   emailError?: string;
 }
 
+export interface OtpSecuritySettings {
+  loginOtpEnabled: boolean;
+  withdrawOtpEnabled: boolean;
+}
+
+export const DEFAULT_OTP_SECURITY_SETTINGS: OtpSecuritySettings = {
+  loginOtpEnabled: false,
+  withdrawOtpEnabled: false,
+};
+
+export type LoginSubmitResult =
+  | { otpRequired: true; prompt: OtpChallengePrompt }
+  | { otpRequired: false };
+
 export function maskEmailAddress(email: string): string {
   const trimmed = email.trim();
   const atIdx = trimmed.indexOf('@');

@@ -19,6 +19,11 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
+import firebaseConfig from '../../firebase-applet-config.json';
+import {
+  FirebasePopupAuthError,
+  parseFirebaseGoogleAuthError,
+} from '../shared/firebaseAuthHelpers';
 import {
   AUTHORIZED_ADMIN_EMAILS,
   BOOTSTRAPPED_ADMIN_EMAIL,
@@ -144,7 +149,14 @@ export function subscribeFirebaseAdminAuth(
 }
 
 export async function signInAdminWithGoogle(): Promise<User> {
-  const cred = await signInWithPopup(auth, googleProvider);
+  let cred;
+  try {
+    cred = await signInWithPopup(auth, googleProvider);
+  } catch (err) {
+    const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+    const parsed = parseFirebaseGoogleAuthError(err, host, firebaseConfig.projectId);
+    throw new FirebasePopupAuthError(parsed);
+  }
   const allowed = await verifyAdminCloudRole(cred.user);
   if (!allowed) {
     const signedEmail = cred.user.email ?? 'this Google account';

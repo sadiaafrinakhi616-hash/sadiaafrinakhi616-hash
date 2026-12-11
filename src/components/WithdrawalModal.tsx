@@ -32,6 +32,7 @@ import { PaymentMethodIcon } from './PaymentMethodIcon';
 interface WithdrawalModalProps {
   open: boolean;
   userEmail?: string | null;
+  withdrawOtpEnabled?: boolean;
   liveBalance: number;
   paymentMethods: PaymentMethodConfig[];
   recentDeposits: CryptoDepositRequest[];
@@ -45,7 +46,7 @@ interface WithdrawalModalProps {
     network: string;
     amount: number;
     destinationAddress: string;
-  }) => Promise<OtpChallengePrompt>;
+  }) => Promise<{ otpRequired: true; prompt: OtpChallengePrompt } | { otpRequired: false }>;
   onSubmitWithdrawal: (params: {
     methodId: string;
     network: string;
@@ -61,6 +62,7 @@ const WITHDRAW_PRESETS = [50, 100, 250, 500];
 export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
   open,
   userEmail = null,
+  withdrawOtpEnabled = false,
   liveBalance,
   paymentMethods,
   recentDeposits,
@@ -171,17 +173,42 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
 
     setSubmitting(true);
     try {
-      const prompt = await onRequestWithdrawOtp({
+      const payload = {
         methodId: selectedMethod.id,
         network: selectedMethod.kind === 'CUSTOM' ? selectedMethod.label : selectedMethod.kind,
         amount: check.normalizedAmount,
         destinationAddress: check.normalizedAddress,
-      });
-      setOtpPrompt(prompt);
+      };
+      if (!withdrawOtpEnabled) {
+        const created = await onSubmitWithdrawal({
+          ...payload,
+          otpChallengeToken: '',
+          otpCode: '',
+        });
+        setDestinationAddress('');
+        setConfirmed(
+          `Pending Withdraw submitted for ${formatCurrency(created.amount)} (${selectedMethod.label}).`
+        );
+        return;
+      }
+      const result = await onRequestWithdrawOtp(payload);
+      if (!result.otpRequired) {
+        const created = await onSubmitWithdrawal({
+          ...payload,
+          otpChallengeToken: '',
+          otpCode: '',
+        });
+        setDestinationAddress('');
+        setConfirmed(
+          `Pending Withdraw submitted for ${formatCurrency(created.amount)} (${selectedMethod.label}).`
+        );
+        return;
+      }
+      setOtpPrompt(result.prompt);
       setOtpCode('');
-      setResendCooldown(prompt.resendCooldownSeconds);
+      setResendCooldown(result.prompt.resendCooldownSeconds);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to send withdrawal OTP.');
+      setError(err instanceof Error ? err.message : 'Unable to submit withdrawal.');
     } finally {
       setSubmitting(false);
     }
@@ -203,15 +230,17 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
     setError(null);
     setResendingOtp(true);
     try {
-      const prompt = await onRequestWithdrawOtp({
+      const result = await onRequestWithdrawOtp({
         methodId: selectedMethod.id,
         network: selectedMethod.kind === 'CUSTOM' ? selectedMethod.label : selectedMethod.kind,
         amount: check.normalizedAmount,
         destinationAddress: check.normalizedAddress,
       });
-      setOtpPrompt(prompt);
-      setOtpCode('');
-      setResendCooldown(prompt.resendCooldownSeconds);
+      if (result.otpRequired) {
+        setOtpPrompt(result.prompt);
+        setOtpCode('');
+        setResendCooldown(result.prompt.resendCooldownSeconds);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to resend OTP code.');
     } finally {
@@ -384,19 +413,45 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
               className="bg-[#181c25] border border-white/[0.1] rounded-xl p-5 flex flex-col gap-4"
             >
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#19e674]">
-                    <MailCheck className="w-4 h-4" />
-                    <span>Gmail Withdrawal Verification</span>
+                <div className="w-full">
+                  <div
+                    className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                      otpPrompt.deliveryMode === 'SENT'
+                        ? 'text-[#19e674]'
+                        : otpPrompt.deliveryMode === 'PREVIEW_ONLY'
+                          ? 'text-amber-300'
+                          : 'text-[#ff6b81]'
+                    }`}
+                  >
+                    {otpPrompt.deliveryMode === 'SENT' ? (
+                      <MailCheck className="w-4 h-4" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4" />
+                    )}
+                    <span>
+                      {otpPrompt.deliveryMode === 'SENT'
+                        ? 'Gmail Withdrawal Verification'
+                        : otpPrompt.deliveryMode === 'PREVIEW_ONLY'
+                          ? 'Email Delivery Not Configured on Host'
+                          : 'Withdrawal OTP Email Failed'}
+                    </span>
                   </div>
                   <h3 className="text-base font-bold text-white mt-1">
                     Enter 6-Digit Withdrawal OTP Code
                   </h3>
-                  <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                  <p
+                    className={`text-xs mt-1.5 leading-relaxed ${
+                      otpPrompt.deliveryMode === 'SENT'
+                        ? 'text-slate-400'
+                        : otpPrompt.deliveryMode === 'PREVIEW_ONLY'
+                          ? 'rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-amber-100/90'
+                          : 'rounded-lg border border-[#ff1744]/35 bg-[#ff1744]/10 px-3 py-2 text-rose-100/90'
+                    }`}
+                  >
                     {otpPrompt.deliveryMode === 'SENT'
                       ? `OTP code sent to ${otpPrompt.maskedEmail}. Check your Gmail inbox to confirm this withdrawal.`
                       : otpPrompt.deliveryMode === 'PREVIEW_ONLY'
-                        ? `OTP generated for ${otpPrompt.maskedEmail}. Configure GMAIL_USER & GMAIL_APP_PASSWORD (or RESEND_API_KEY) in Secrets for live email delivery, or check Admin Panel → Email & OTP Alerts.`
+                        ? `No OTP email was sent to ${otpPrompt.maskedEmail}. Configure GMAIL_USER & GMAIL_APP_PASSWORD (or RESEND_API_KEY) and SESSION_SECRET in your hosting Environment Variables and redeploy (or check Admin Panel → Email & OTP Alerts locally).`
                         : `Email error for ${otpPrompt.maskedEmail}: ${otpPrompt.emailError ?? 'Check email config.'}`}
                   </p>
                 </div>
@@ -664,9 +719,19 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
                   data-testid="submit-withdraw-btn"
                   className="h-11 rounded-xl bg-white hover:bg-slate-200 disabled:opacity-50 text-[#0b0e11] font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
-                  <MailCheck className="w-4 h-4" aria-hidden="true" />
+                  {withdrawOtpEnabled ? (
+                    <MailCheck className="w-4 h-4" aria-hidden="true" />
+                  ) : (
+                    <ArrowUpFromLine className="w-4 h-4" aria-hidden="true" />
+                  )}
                   <span>
-                    {submitting ? 'Sending Withdrawal OTP...' : 'Send Gmail OTP & Continue'}
+                    {withdrawOtpEnabled
+                      ? submitting
+                        ? 'Sending Withdrawal OTP...'
+                        : 'Send Gmail OTP & Continue'
+                      : submitting
+                        ? 'Submitting Withdrawal...'
+                        : 'Submit Withdrawal Request'}
                   </span>
                 </button>
               </form>

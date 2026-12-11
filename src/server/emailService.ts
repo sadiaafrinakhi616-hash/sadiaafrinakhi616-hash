@@ -238,6 +238,7 @@ export async function sendPlatformEmail(params: {
           Authorization: `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
         },
+        signal: AbortSignal.timeout(7500),
         body: JSON.stringify({
           from: fromHeader,
           reply_to: status.senderAddress ?? undefined,
@@ -256,7 +257,11 @@ export async function sendPlatformEmail(params: {
       }
     } catch (err) {
       deliveryMode = 'FAILED';
-      errorMessage = err instanceof Error ? err.message : 'Failed to reach Resend API.';
+      if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+        errorMessage = 'Resend API request timed out after 7.5s.';
+      } else {
+        errorMessage = err instanceof Error ? err.message : 'Failed to reach Resend API.';
+      }
     }
   } else if (status.provider === 'CUSTOM_SMTP' || status.provider === 'GMAIL_SMTP') {
     try {
@@ -272,6 +277,9 @@ export async function sendPlatformEmail(params: {
               host: process.env.SMTP_HOST?.trim(),
               port: safePort,
               secure: safePort === 465,
+              connectionTimeout: 6000,
+              greetingTimeout: 6000,
+              socketTimeout: 8000,
               auth: {
                 user: process.env.SMTP_USER?.trim(),
                 pass: process.env.SMTP_PASS?.trim(),
@@ -281,6 +289,9 @@ export async function sendPlatformEmail(params: {
               host: 'smtp.gmail.com',
               port: 465,
               secure: true,
+              connectionTimeout: 6000,
+              greetingTimeout: 6000,
+              socketTimeout: 8000,
               auth: {
                 user: gmailUserClean,
                 pass: gmailPassClean,

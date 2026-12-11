@@ -29,6 +29,8 @@ import { Logo } from './components/Logo';
 import { ProfileView } from './components/ProfileView';
 import { AssetSelector, type TickerQuote } from './components/AssetSelector';
 import { auth, googleProvider, testConnection } from './firebase';
+import firebaseConfig from '../firebase-applet-config.json';
+import { parseFirebaseGoogleAuthError } from './shared/firebaseAuthHelpers';
 import {
   hasExternalApiBase,
   parseApiResponse,
@@ -83,7 +85,12 @@ import {
   type SavedAccountEntry,
   type UserProfile,
 } from './shared/auth';
-import type { OtpChallengePrompt } from './shared/emailAlerts';
+import {
+  DEFAULT_OTP_SECURITY_SETTINGS,
+  type LoginSubmitResult,
+  type OtpChallengePrompt,
+  type OtpSecuritySettings,
+} from './shared/emailAlerts';
 import {
   extractReferralParamsFromLocation,
   normalizeCampaignSlug,
@@ -305,6 +312,9 @@ export default function App() {
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodConfig[]>(
     DEFAULT_PAYMENT_METHODS
   );
+  const [otpSettings, setOtpSettings] = useState<OtpSecuritySettings>({
+    ...DEFAULT_OTP_SECURITY_SETTINGS,
+  });
 
   useEffect(() => {
     try {
@@ -621,9 +631,13 @@ export default function App() {
             token?: string;
             user: UserProfile | null;
             state: AccountState;
+            otpSettings?: OtpSecuritySettings;
           }>(authRes, 'Unable to verify session.');
           if (authParsed.ok && authParsed.data) {
             const authData = authParsed.data;
+            if (authData.otpSettings) {
+              setOtpSettings(authData.otpSettings);
+            }
             if (authData.authenticated && authData.token) {
               authTokenRef.current = authData.token;
             }
@@ -1092,7 +1106,7 @@ export default function App() {
     email: string,
     password: string,
     rememberMe: boolean
-  ): Promise<OtpChallengePrompt> => {
+  ): Promise<LoginSubmitResult> => {
     pendingLoginRememberMeRef.current = rememberMe;
     const res = await apiFetch('/api/auth/login', {
       method: 'POST',
@@ -1103,20 +1117,41 @@ export default function App() {
       Partial<OtpChallengePrompt> & {
         error?: string;
         otpRequired?: boolean;
+        token?: string;
+        user?: UserProfile;
+        state?: AccountState;
       }
-    >(res, 'Failed to send login OTP.');
+    >(res, 'Unable to sign in.');
     const json = parsed.data;
-    if (!parsed.ok || !json?.otpRequired || !json.challengeToken || !json.maskedEmail) {
+    if (!parsed.ok || !json) {
+      throw new Error(parsed.error ?? 'Unable to sign in.');
+    }
+    if (json.otpRequired === false && json.user && json.token) {
+      authTokenRef.current = json.token;
+      hasHydratedUserAccountRef.current = true;
+      setUser(json.user);
+      saveAccountIfRemembered(json.user, rememberMe);
+      if (json.state) applyAccountState(json.state);
+      const redirectToProfile = Boolean(authNotice);
+      setAuthNotice(null);
+      setActiveTab(redirectToProfile ? 'profile' : 'trade');
+      void refreshWalletRequests();
+      return { otpRequired: false };
+    }
+    if (!json.otpRequired || !json.challengeToken || !json.maskedEmail) {
       throw new Error(parsed.error ?? 'Failed to send login OTP.');
     }
     return {
-      challengeToken: json.challengeToken,
-      maskedEmail: json.maskedEmail,
-      expiresInSeconds: json.expiresInSeconds ?? 300,
-      resendCooldownSeconds: json.resendCooldownSeconds ?? 30,
-      deliveryMode: json.deliveryMode ?? 'PREVIEW_ONLY',
-      provider: json.provider ?? 'NONE',
-      emailError: json.emailError,
+      otpRequired: true,
+      prompt: {
+        challengeToken: json.challengeToken,
+        maskedEmail: json.maskedEmail,
+        expiresInSeconds: json.expiresInSeconds ?? 300,
+        resendCooldownSeconds: json.resendCooldownSeconds ?? 30,
+        deliveryMode: json.deliveryMode ?? 'PREVIEW_ONLY',
+        provider: json.provider ?? 'NONE',
+        emailError: json.emailError,
+      },
     };
   };
 
@@ -1223,22 +1258,9 @@ export default function App() {
     try {
       credential = await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      const code =
-        err && typeof err === 'object' && 'code' in err && typeof err.code === 'string'
-          ? err.code
-          : '';
-      if (code === 'auth/unauthorized-domain') {
-        const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
-        throw new Error(
-          `Add "${host}" under Firebase Console -> Authentication -> Settings -> Authorized domains to use Google Sign-In here.`
-        );
-      }
-      if (code === 'auth/popup-closed-by-user') {
-        throw new Error('Google sign-in popup was closed before completing.');
-      }
-      throw new Error(
-        err instanceof Error ? err.message : 'Google sign-in failed. Please try again.'
-      );
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+      const parsedError = parseFirebaseGoogleAuthError(err, host, firebaseConfig.projectId);
+      throw new Error(parsedError.message);
     }
 
     const idToken = await credential.user.getIdToken();
@@ -1545,7 +1567,7 @@ export default function App() {
     network: string;
     amount: number;
     destinationAddress: string;
-  }): Promise<OtpChallengePrompt> => {
+  }): Promise<{ otpRequired: true; prompt: OtpChallengePrompt } | { otpRequired: false }> => {
     const res = await apiFetch('/api/wallet/withdraw/request-otp', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1558,17 +1580,26 @@ export default function App() {
       }
     >(res, 'Unable to send withdrawal OTP.');
     const json = parsed.data;
-    if (!parsed.ok || !json?.challengeToken || !json.maskedEmail) {
+    if (!parsed.ok || !json) {
+      throw new Error(parsed.error ?? 'Unable to send withdrawal OTP.');
+    }
+    if (json.otpRequired === false) {
+      return { otpRequired: false };
+    }
+    if (!json.challengeToken || !json.maskedEmail) {
       throw new Error(parsed.error ?? 'Unable to send withdrawal OTP.');
     }
     return {
-      challengeToken: json.challengeToken,
-      maskedEmail: json.maskedEmail,
-      expiresInSeconds: json.expiresInSeconds ?? 300,
-      resendCooldownSeconds: json.resendCooldownSeconds ?? 30,
-      deliveryMode: json.deliveryMode ?? 'PREVIEW_ONLY',
-      provider: json.provider ?? 'NONE',
-      emailError: json.emailError,
+      otpRequired: true,
+      prompt: {
+        challengeToken: json.challengeToken,
+        maskedEmail: json.maskedEmail,
+        expiresInSeconds: json.expiresInSeconds ?? 300,
+        resendCooldownSeconds: json.resendCooldownSeconds ?? 30,
+        deliveryMode: json.deliveryMode ?? 'PREVIEW_ONLY',
+        provider: json.provider ?? 'NONE',
+        emailError: json.emailError,
+      },
     };
   };
 
@@ -1678,6 +1709,7 @@ export default function App() {
         onOtcControlsUpdated={setOtcControls}
         onPaymentMethodsUpdated={setPaymentMethods}
         onNotificationsUpdated={setNotifications}
+        onOtpSettingsUpdated={setOtpSettings}
         onWalletUpdated={bootstrapSessionAndMarket}
       />
     );
@@ -2237,6 +2269,7 @@ export default function App() {
       <WithdrawalModal
         open={withdrawModalOpen}
         userEmail={user?.email ?? null}
+        withdrawOtpEnabled={otpSettings.withdrawOtpEnabled}
         liveBalance={account.liveBalance}
         paymentMethods={paymentMethods}
         recentDeposits={recentDeposits}

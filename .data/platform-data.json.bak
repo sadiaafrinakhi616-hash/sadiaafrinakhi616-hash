@@ -21,7 +21,7 @@
       "symbol": "EURUSD_OTC",
       "enabled": true,
       "controlMode": "NEUTRAL",
-      "biasStrength": 4,
+      "biasStrength": 2,
       "marketPattern": "AUTO_MIXED",
       "smoothnessMode": "NORMAL",
       "candleSizeMode": "REALISTIC"
@@ -30,7 +30,7 @@
       "symbol": "GBPUSD_OTC",
       "enabled": true,
       "controlMode": "NEUTRAL",
-      "biasStrength": 4,
+      "biasStrength": 2,
       "marketPattern": "AUTO_MIXED",
       "smoothnessMode": "NORMAL",
       "candleSizeMode": "REALISTIC"
@@ -39,7 +39,7 @@
       "symbol": "USDJPY_OTC",
       "enabled": true,
       "controlMode": "NEUTRAL",
-      "biasStrength": 4,
+      "biasStrength": 2,
       "marketPattern": "AUTO_MIXED",
       "smoothnessMode": "NORMAL",
       "candleSizeMode": "REALISTIC"
@@ -48,7 +48,7 @@
       "symbol": "EURJPY_OTC",
       "enabled": true,
       "controlMode": "NEUTRAL",
-      "biasStrength": 4,
+      "biasStrength": 2,
       "marketPattern": "AUTO_MIXED",
       "smoothnessMode": "NORMAL",
       "candleSizeMode": "REALISTIC"
@@ -57,7 +57,7 @@
       "symbol": "CADJPY_OTC",
       "enabled": true,
       "controlMode": "NEUTRAL",
-      "biasStrength": 4,
+      "biasStrength": 2,
       "marketPattern": "AUTO_MIXED",
       "smoothnessMode": "NORMAL",
       "candleSizeMode": "REALISTIC"
@@ -66,7 +66,7 @@
       "symbol": "USDCAD_OTC",
       "enabled": true,
       "controlMode": "NEUTRAL",
-      "biasStrength": 4,
+      "biasStrength": 2,
       "marketPattern": "AUTO_MIXED",
       "smoothnessMode": "NORMAL",
       "candleSizeMode": "REALISTIC"
@@ -75,7 +75,7 @@
       "symbol": "EURCAD_OTC",
       "enabled": true,
       "controlMode": "NEUTRAL",
-      "biasStrength": 4,
+      "biasStrength": 2,
       "marketPattern": "AUTO_MIXED",
       "smoothnessMode": "NORMAL",
       "candleSizeMode": "REALISTIC"
@@ -84,7 +84,7 @@
       "symbol": "USDBRL_OTC",
       "enabled": true,
       "controlMode": "NEUTRAL",
-      "biasStrength": 4,
+      "biasStrength": 2,
       "marketPattern": "AUTO_MIXED",
       "smoothnessMode": "NORMAL",
       "candleSizeMode": "REALISTIC"
@@ -93,7 +93,7 @@
       "symbol": "USDMXN_OTC",
       "enabled": true,
       "controlMode": "NEUTRAL",
-      "biasStrength": 4,
+      "biasStrength": 2,
       "marketPattern": "AUTO_MIXED",
       "smoothnessMode": "NORMAL",
       "candleSizeMode": "REALISTIC"
@@ -138,7 +138,7 @@
       "id": "binance-pay",
       "label": "Binance Pay",
       "networkName": "Binance Pay ID",
-      "address": "884412009",
+      "address": "1192955300",
       "minAmount": 10,
       "confirmations": "Instant verification (~1 min)",
       "enabled": true,
@@ -602,6 +602,20 @@
   "scannerFiles": {},
   "depositRequests": [
     {
+      "id": "dep-2cc279f5-843b-48d3-a2ed-7ced21286458",
+      "userId": "usr-8f9da9c9-a00f-4d57-b1f5-c1caea496fe4",
+      "userName": "shifatfx86",
+      "userEmail": "shifatfx86@gmail.com",
+      "methodId": "trc20",
+      "network": "TRC20",
+      "walletAddress": "TEjYSzqbswZ27JajuznBXwvHoUhBK7P1en",
+      "amount": 10000,
+      "txHash": "469465517133479936",
+      "status": "APPROVED",
+      "createdAt": 1796557102980,
+      "reviewedAt": 1796557118215
+    },
+    {
       "id": "dep-dc056424-32d8-4cf7-a1f3-5ef7b17fea63",
       "userId": "usr-020a2936-7e64-42a5-91da-ecd2e60b6051",
       "userName": "Verify Trader",
@@ -621,6 +635,10 @@
   "deletedNotificationIds": [],
   "bonusCodes": [],
   "deletedBonusCodeIds": [],
+  "otpSettings": {
+    "loginOtpEnabled": false,
+    "withdrawOtpEnabled": false
+  },
   "hasLocalPaymentEdits": false,
   "hasLocalSettingsEdits": false
 }
